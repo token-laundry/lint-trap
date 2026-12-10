@@ -9,19 +9,28 @@ public struct AppSettings: Sendable, Codable, Equatable {
     public var versionCheckEnabled: Bool
     /// Open Lint Trap at login.
     public var launchAtLogin: Bool
+    /// Onboarding was finished or skipped once, so it does not open on launch again.
+    public var onboardingShown: Bool
 
     public static let defaults = AppSettings()
 
-    public init(notificationsEnabled: Bool = true, versionCheckEnabled: Bool = false, launchAtLogin: Bool = false) {
+    public init(
+        notificationsEnabled: Bool = true,
+        versionCheckEnabled: Bool = false,
+        launchAtLogin: Bool = false,
+        onboardingShown: Bool = false
+    ) {
         self.notificationsEnabled = notificationsEnabled
         self.versionCheckEnabled = versionCheckEnabled
         self.launchAtLogin = launchAtLogin
+        self.onboardingShown = onboardingShown
     }
 
     private enum CodingKeys: String, CodingKey {
         case notificationsEnabled
         case versionCheckEnabled
         case launchAtLogin
+        case onboardingShown
     }
 
     /// Missing keys fall back to the defaults, so a file written by an older version still loads.
@@ -33,6 +42,7 @@ public struct AppSettings: Sendable, Codable, Equatable {
         versionCheckEnabled = try container.decodeIfPresent(Bool.self, forKey: .versionCheckEnabled)
             ?? defaults.versionCheckEnabled
         launchAtLogin = try container.decodeIfPresent(Bool.self, forKey: .launchAtLogin) ?? defaults.launchAtLogin
+        onboardingShown = try container.decodeIfPresent(Bool.self, forKey: .onboardingShown) ?? defaults.onboardingShown
     }
 }
 
