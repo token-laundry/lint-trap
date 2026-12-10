@@ -25,7 +25,7 @@ final class FakeGit: GitTrackedChecking, @unchecked Sendable {
 }
 
 /// Records the command it was asked to run and returns a fixed output.
-final class FakeRunner: GitCommandRunning, @unchecked Sendable {
+final class GitFakeRunner: GitCommandRunning, @unchecked Sendable {
     private let lock = NSLock()
     private let output: GitCommandOutput
     private var recorded: [[String]] = []

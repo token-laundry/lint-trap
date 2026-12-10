@@ -8,7 +8,7 @@ import Testing
     private static let stand = "/bin/echo"
 
     @Test func asksGitWithAnArgumentArrayAndAFixedEnvironment() throws {
-        let runner = FakeRunner(stdout: "node_modules/a.js\0")
+        let runner = GitFakeRunner(stdout: "node_modules/a.js\0")
         let check = GitLsFilesCheck(runner: runner, executables: ["/nonexistent/git", Self.stand])
 
         #expect(try check.containsTrackedFiles(repository: "/repo", relativePath: "node_modules"))
@@ -22,16 +22,16 @@ import Testing
     }
 
     @Test func emptyOutputMeansNothingIsTracked() throws {
-        let check = GitLsFilesCheck(runner: FakeRunner(), executables: [Self.stand])
+        let check = GitLsFilesCheck(runner: GitFakeRunner(), executables: [Self.stand])
         #expect(try !check.containsTrackedFiles(repository: "/repo", relativePath: "node_modules"))
     }
 
     @Test func failsWhenGitIsMissingOrFails() throws {
-        let missing = GitLsFilesCheck(runner: FakeRunner(), executables: ["/nonexistent/git"])
+        let missing = GitLsFilesCheck(runner: GitFakeRunner(), executables: ["/nonexistent/git"])
         #expect(throws: GitCheckError.gitNotFound) {
             try missing.containsTrackedFiles(repository: "/repo", relativePath: "x")
         }
-        let failing = GitLsFilesCheck(runner: FakeRunner(status: 128, stdout: "x"), executables: [Self.stand])
+        let failing = GitLsFilesCheck(runner: GitFakeRunner(status: 128, stdout: "x"), executables: [Self.stand])
         #expect(throws: GitCheckError.gitFailed(128)) {
             try failing.containsTrackedFiles(repository: "/repo", relativePath: "x")
         }
