@@ -7,7 +7,7 @@ import Foundation
 public struct HealthReporter: HealthReporting {
     private let volume: URL
     private let capacityReader: VolumeCapacityReading
-    private let runner: CommandRunning
+    private let runner: HealthCommandRunning
     private let history: HistoryStore
     private let now: @Sendable () -> Date
     private let calendar: Calendar
@@ -16,7 +16,7 @@ public struct HealthReporter: HealthReporting {
     public init(
         volume: URL = URL(fileURLWithPath: "/"),
         capacityReader: VolumeCapacityReading = VolumeInfo(),
-        runner: CommandRunning = ProcessCommandRunner(),
+        runner: HealthCommandRunning = HealthProcessRunner(),
         history: HistoryStore,
         now: @escaping @Sendable () -> Date = { Date() },
         calendar: Calendar = .current,

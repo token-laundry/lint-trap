@@ -6,13 +6,13 @@ import Testing
 private let GB = HealthThresholds.gigabyte
 
 /// Replays recorded output keyed by executable path and arguments.
-private struct FakeRunner: CommandRunning {
-    var responses: [String: CommandOutput]
+private struct FakeRunner: HealthCommandRunning {
+    var responses: [String: HealthCommandOutput]
 
-    func run(_ executable: URL, arguments: [String]) async throws -> CommandOutput {
+    func run(_ executable: URL, arguments: [String]) async throws -> HealthCommandOutput {
         let key = ([executable.path] + arguments).joined(separator: " ")
         guard let output = responses[key] else {
-            return CommandOutput(status: 1, stdout: Data(), stderr: Data("unexpected: \(key)".utf8))
+            return HealthCommandOutput(status: 1, stdout: Data(), stderr: Data("unexpected: \(key)".utf8))
         }
         return output
     }
@@ -23,8 +23,8 @@ private struct FixedCapacity: VolumeCapacityReading {
     func capacity(of volume: URL) throws -> VolumeCapacity { value }
 }
 
-private func ok(_ text: String) -> CommandOutput {
-    CommandOutput(status: 0, stdout: Data(text.utf8))
+private func ok(_ text: String) -> HealthCommandOutput {
+    HealthCommandOutput(status: 0, stdout: Data(text.utf8))
 }
 
 private func tempDirectory() throws -> URL {
@@ -229,7 +229,7 @@ private func samples(free: [Int64], rules: [[String: Int64]]? = nil) -> [History
     }
 
     @Test func processRunnerUsesArgumentArray() async throws {
-        let output = try await ProcessCommandRunner().run(
+        let output = try await HealthProcessRunner().run(
             URL(fileURLWithPath: "/bin/echo"), arguments: ["a b", "$HOME"]
         )
         #expect(output.status == 0)

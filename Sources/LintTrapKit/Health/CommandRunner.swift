@@ -1,7 +1,7 @@
 import Foundation
 
 /// Output of an external command.
-public struct CommandOutput: Sendable, Equatable {
+public struct HealthCommandOutput: Sendable, Equatable {
     public let status: Int32
     public let stdout: Data
     public let stderr: Data
@@ -16,8 +16,8 @@ public struct CommandOutput: Sendable, Equatable {
 }
 
 /// Runs an external tool. Injected so tests can replay recorded output.
-public protocol CommandRunning: Sendable {
-    func run(_ executable: URL, arguments: [String]) async throws -> CommandOutput
+public protocol HealthCommandRunning: Sendable {
+    func run(_ executable: URL, arguments: [String]) async throws -> HealthCommandOutput
 }
 
 public enum CommandError: Error, Equatable {
@@ -25,16 +25,16 @@ public enum CommandError: Error, Equatable {
 }
 
 /// Runs a tool with `Process` and an argument array. Never through a shell.
-public struct ProcessCommandRunner: CommandRunning {
+public struct HealthProcessRunner: HealthCommandRunning {
     public init() {}
 
-    public func run(_ executable: URL, arguments: [String]) async throws -> CommandOutput {
+    public func run(_ executable: URL, arguments: [String]) async throws -> HealthCommandOutput {
         try await Task.detached(priority: .utility) {
             try Self.runBlocking(executable, arguments: arguments)
         }.value
     }
 
-    private static func runBlocking(_ executable: URL, arguments: [String]) throws -> CommandOutput {
+    private static func runBlocking(_ executable: URL, arguments: [String]) throws -> HealthCommandOutput {
         let process = Process()
         process.executableURL = executable
         process.arguments = arguments
@@ -57,7 +57,7 @@ public struct ProcessCommandRunner: CommandRunning {
         let out = outPipe.fileHandleForReading.readDataToEndOfFile()
         group.wait()
         process.waitUntilExit()
-        return CommandOutput(status: process.terminationStatus, stdout: out, stderr: errBox.data)
+        return HealthCommandOutput(status: process.terminationStatus, stdout: out, stderr: errBox.data)
     }
 }
 

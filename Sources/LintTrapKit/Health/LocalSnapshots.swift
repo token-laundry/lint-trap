@@ -14,7 +14,7 @@ public enum LocalSnapshots {
     /// Lists local snapshots for `volume`. Returns an empty list when tmutil fails.
     public static func list(
         volume: String = "/",
-        runner: CommandRunning,
+        runner: HealthCommandRunning,
         executable: URL = LocalSnapshots.tmutil
     ) async -> [String] {
         guard let output = try? await runner.run(executable, arguments: ["listlocalsnapshots", volume]),

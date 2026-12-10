@@ -54,10 +54,10 @@ public struct DiskInfo: Sendable, Equatable {
 public struct SmartStatusReader: Sendable {
     public static let diskutil = URL(fileURLWithPath: "/usr/sbin/diskutil")
 
-    private let runner: CommandRunning
+    private let runner: HealthCommandRunning
     private let executable: URL
 
-    public init(runner: CommandRunning, executable: URL = SmartStatusReader.diskutil) {
+    public init(runner: HealthCommandRunning, executable: URL = SmartStatusReader.diskutil) {
         self.runner = runner
         self.executable = executable
     }
