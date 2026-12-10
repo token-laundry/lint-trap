@@ -56,6 +56,12 @@ public struct Detect: Sendable, Codable, Equatable {
     public var minAgeDays: Int?
     /// `command`: executable and arguments that report a size.
     public var command: [String]?
+    /// `command`: the JSON key or the `Label:` in the output that holds the size, such as `Reclaimable`.
+    /// Without it the first size in the output is used.
+    public var sizeField: String?
+    /// `command`: for JSON output, only objects whose fields equal these values are counted,
+    /// such as `{"Type": "Build Cache"}`.
+    public var filter: [String: String]?
 
     public init(
         kind: DetectKind,
@@ -65,7 +71,9 @@ public struct Detect: Sendable, Codable, Equatable {
         staleDays: Int? = nil,
         extensions: [String]? = nil,
         minAgeDays: Int? = nil,
-        command: [String]? = nil
+        command: [String]? = nil,
+        sizeField: String? = nil,
+        filter: [String: String]? = nil
     ) {
         self.kind = kind
         self.paths = paths
@@ -75,6 +83,8 @@ public struct Detect: Sendable, Codable, Equatable {
         self.extensions = extensions
         self.minAgeDays = minAgeDays
         self.command = command
+        self.sizeField = sizeField
+        self.filter = filter
     }
 }
 
