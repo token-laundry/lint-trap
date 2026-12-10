@@ -3,24 +3,22 @@ import SwiftUI
 
 @main
 struct LintTrapApp: App {
-    var body: some Scene {
-        WindowGroup("Lint Trap") {
-            PlaceholderView()
-                .frame(minWidth: 640, minHeight: 420)
-        }
-    }
-}
+    /// One model for the whole app. Start with `--fake-data` to use fixed sample data.
+    @State private var model = AppModel.forLaunch()
 
-private struct PlaceholderView: View {
-    var body: some View {
-        VStack(spacing: 8) {
-            Text("Lint Trap")
-                .font(.largeTitle)
-            Text("Version \(LintTrapVersion.current)")
-                .foregroundStyle(.secondary)
-            Text("Nothing to see yet. The screens arrive with the app milestone.")
-                .foregroundStyle(.secondary)
+    var body: some Scene {
+        Window("Lint Trap", id: "main") {
+            MainWindow()
+                .environment(model)
+                .frame(minWidth: 720, minHeight: 460)
         }
-        .padding()
+        .commands {
+            SidebarCommands(model: model)
+        }
+
+        Settings {
+            SettingsView()
+                .environment(model)
+        }
     }
 }

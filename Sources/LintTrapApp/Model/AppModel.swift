@@ -1,0 +1,211 @@
+import Foundation
+import LintTrapKit
+import Observation
+
+/// Where the current scan stands.
+enum ScanState: Equatable {
+    /// No scanner in this build, so scanning cannot start.
+    case unavailable
+    /// Ready, nothing scanned yet in this session.
+    case idle
+    /// Running. Progress is nil until the first progress event arrives.
+    case scanning(ScanProgress?)
+    /// The last scan finished and `AppModel.tree` holds its result.
+    case finished
+    /// The last scan or rule matching failed.
+    case failed(String)
+}
+
+/// Where the health report stands.
+enum HealthLoadState: Equatable {
+    case unavailable
+    case loading
+    case loaded
+    case failed(String)
+}
+
+/// Owns everything the screens show. Talks to `LintTrapKit` only through the protocols in
+/// `AppServices`, so screens work the same with the real engines and with fake data.
+@MainActor
+@Observable
+final class AppModel {
+    // MARK: Navigation
+
+    var selection: SidebarItem = .overview
+
+    // MARK: Scan and findings
+
+    private(set) var scanState: ScanState
+    /// The last finished scan.
+    private(set) var tree: SizeTree?
+    /// Paths the running or last scan could not read.
+    private(set) var skipped: [SkippedPath] = []
+    /// Findings for the last scan, largest first.
+    private(set) var findings: [Finding] = []
+
+    // MARK: Health
+
+    private(set) var healthState: HealthLoadState
+    private(set) var health: HealthReport?
+
+    // MARK: Settings
+
+    /// Saved to `settings.json` on every change.
+    var settings: AppSettings {
+        didSet {
+            guard settings != oldValue else { return }
+            saveSettings()
+        }
+    }
+
+    /// Set when the settings file could not be read or written. Shown in the Settings window.
+    private(set) var settingsError: String?
+
+    // MARK: Environment
+
+    let services: AppServices
+    /// True when the app runs on fixed sample data.
+    let isFakeData: Bool
+    /// Where a scan starts.
+    let scanRoot: URL
+
+    var canScan: Bool { services.scanner != nil }
+    var isScanning: Bool {
+        if case .scanning = scanState { return true }
+        return false
+    }
+
+    private let settingsStore: SettingsStore
+    private var scanTask: Task<Void, Never>?
+
+    init(
+        services: AppServices,
+        settingsStore: SettingsStore,
+        isFakeData: Bool = false,
+        scanRoot: URL = FileManager.default.homeDirectoryForCurrentUser
+    ) {
+        self.services = services
+        self.settingsStore = settingsStore
+        self.isFakeData = isFakeData
+        self.scanRoot = scanRoot
+        scanState = services.scanner == nil ? .unavailable : .idle
+        healthState = services.health == nil ? .unavailable : .loading
+
+        do {
+            settings = try settingsStore.load()
+        } catch {
+            settings = .defaults
+            settingsError = "Could not read the settings file. Defaults are in use. \(error.localizedDescription)"
+        }
+    }
+
+    /// Builds the model for this launch. Fake data mode keeps its settings in a temporary
+    /// directory so it never changes the real settings file.
+    static func forLaunch(_ options: LaunchOptions = LaunchOptions()) -> AppModel {
+        if options.useFakeData {
+            let url = FileManager.default.temporaryDirectory
+                .appendingPathComponent("LintTrapFakeData", isDirectory: true)
+                .appendingPathComponent("settings.json")
+            return AppModel(
+                services: .fake,
+                settingsStore: SettingsStore(fileURL: url),
+                isFakeData: true,
+                scanRoot: SampleData.homeURL
+            )
+        }
+        return AppModel(services: .live, settingsStore: SettingsStore(fileURL: SettingsStore.defaultFileURL))
+    }
+
+    // MARK: Actions
+
+    /// Loads the health report and, in fake data mode, runs a first scan so every screen has data.
+    func start() async {
+        await refreshHealth()
+        if isFakeData, scanState == .idle {
+            startScan()
+        }
+    }
+
+    func refreshHealth() async {
+        guard let reporter = services.health else {
+            healthState = .unavailable
+            return
+        }
+        healthState = .loading
+        do {
+            health = try await reporter.report()
+            healthState = .loaded
+        } catch {
+            healthState = .failed(error.localizedDescription)
+        }
+    }
+
+    /// Starts a full scan of `scanRoot`, then matches rules against the result.
+    /// Does nothing without a scanner or while a scan runs.
+    func startScan() {
+        guard let scanner = services.scanner, !isScanning else { return }
+        let matcher = services.matcher
+        let root = scanRoot
+        scanState = .scanning(nil)
+        skipped = []
+
+        scanTask = Task { [weak self] in
+            var finishedTree: SizeTree?
+            for await event in scanner.scan(root, mode: .full) {
+                guard let self else { return }
+                switch event {
+                case .progress(let progress):
+                    self.scanState = .scanning(progress)
+                case .skipped(let path):
+                    self.skipped.append(path)
+                case .finished(let tree):
+                    finishedTree = tree
+                }
+            }
+            guard let self else { return }
+            guard let tree = finishedTree else {
+                // Cancelled before the scan finished. Keep the previous result.
+                self.scanState = self.tree == nil ? .idle : .finished
+                return
+            }
+            self.tree = tree
+            do {
+                let found = try await matcher?.findings(in: tree) ?? []
+                self.findings = found.sorted { $0.bytes > $1.bytes }
+                self.scanState = .finished
+            } catch {
+                self.findings = []
+                self.scanState = .failed(error.localizedDescription)
+            }
+        }
+    }
+
+    func cancelScan() {
+        scanTask?.cancel()
+        scanTask = nil
+    }
+
+    /// Runs an approved plan and returns one result per action. Nil when this build cannot clean.
+    /// The Clean up screen owns the confirmation sheet; this only forwards to the engine.
+    func execute(_ plan: CleanPlan, dryRun: Bool) -> AsyncStream<ActionResult>? {
+        services.cleaner?.execute(plan, dryRun: dryRun)
+    }
+
+    // MARK: Private
+
+    private func saveSettings() {
+        do {
+            try settingsStore.save(settings)
+            settingsError = nil
+        } catch {
+            settingsError = "Could not save settings. \(error.localizedDescription)"
+        }
+    }
+}
+
+extension AppModel {
+    /// A model on fake data for SwiftUI previews. Settings go to a temporary file.
+    static func preview() -> AppModel {
+        AppModel.forLaunch(LaunchOptions(arguments: [LaunchOptions.fakeDataArgument]))
+    }
+}
