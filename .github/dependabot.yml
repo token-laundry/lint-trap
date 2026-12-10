@@ -1,0 +1,13 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      # Gives PR titles like "ci: bump actions/checkout ..." so they pass the title check.
+      prefix: ci
+    groups:
+      actions:
+        patterns:
+          - "*"
