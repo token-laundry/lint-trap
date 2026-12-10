@@ -1,25 +1,37 @@
 import LintTrapKit
 import SwiftUI
 
-/// Treemap and outline over the full scan. Placeholder until its own issue.
+/// Treemap and outline over the full scan. Shows the last finished scan, also while a new one runs.
 struct ExploreScreen: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        PlaceholderScreen(item: .explore, unavailableReason: scanUnavailableReason(model), facts: facts)
+        if let tree = model.tree {
+            ExploreView(tree: tree, findings: model.findings, isFakeData: model.isFakeData, rootTitle: rootTitle(tree))
+                // A new scan starts over at its root.
+                .id(tree.scannedAt)
+        } else {
+            ContentUnavailableView {
+                Label(SidebarItem.explore.title, systemImage: SidebarItem.explore.systemImage)
+            } description: {
+                Text(scanUnavailableReason(model) ?? "Nothing scanned yet. Click Scan to start.")
+            }
+        }
     }
 
-    private var facts: [String] {
-        guard let tree = model.tree else { return [] }
-        return [
-            "\(ByteFormat.string(tree.root.bytes)) in \(tree.root.children.count) top level folders",
-            "\(model.skipped.count) folders could not be read",
-        ]
+    /// "Home" when the scan starts at the home folder, as it does by default.
+    private func rootTitle(_ tree: SizeTree) -> String {
+        let root = tree.root.url.standardizedFileURL.path
+        let home = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL.path
+        if root == home || (model.isFakeData && root == model.scanRoot.standardizedFileURL.path) {
+            return "Home"
+        }
+        return tree.root.url.lastPathComponent
     }
 }
 
 #Preview {
     ExploreScreen()
         .environment(AppModel.preview())
-        .frame(width: 600, height: 400)
+        .frame(width: 900, height: 560)
 }
