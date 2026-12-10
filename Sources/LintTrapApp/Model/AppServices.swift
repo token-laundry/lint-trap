@@ -13,7 +13,7 @@ struct AppServices: Sendable {
     /// The real implementations. Each later issue replaces its nil with the engine it adds,
     /// for example `scanner: Scanner()` once the scanner lands.
     static var live: AppServices {
-        AppServices(scanner: nil, matcher: nil, cleaner: nil, health: nil)
+        AppServices(scanner: nil, matcher: nil, cleaner: nil, health: (try? HistoryStore.defaultFileURL()).map { HealthReporter(history: HistoryStore(fileURL: $0)) })
     }
 
     /// Fixed sample data for UI work and SwiftUI previews. Never touches the disk.
