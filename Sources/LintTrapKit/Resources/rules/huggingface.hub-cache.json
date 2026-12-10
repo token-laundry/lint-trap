@@ -1,0 +1,11 @@
+{
+  "id": "huggingface.hub-cache",
+  "name": "Hugging Face hub cache",
+  "category": "ai",
+  "tier": "review",
+  "detect": { "kind": "paths", "paths": ["~/.cache/huggingface/hub"] },
+  "remove": { "kind": "trash" },
+  "why": "Models, datasets and Spaces downloaded from the Hugging Face Hub by transformers, diffusers, the hf CLI and other libraries.",
+  "restore": "Downloaded again from the Hub the next time a script or tool asks for them. Large models take a while.",
+  "minSize": "1GB"
+}

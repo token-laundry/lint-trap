@@ -1,0 +1,11 @@
+{
+  "id": "lima.download-cache",
+  "name": "Lima download cache",
+  "category": "containers",
+  "tier": "review",
+  "detect": { "kind": "paths", "paths": ["~/Library/Caches/lima"] },
+  "remove": { "kind": "command", "command": ["limactl", "prune"], "fallback": "trash" },
+  "why": "VM images, kernels and archives Lima downloaded to create instances. Existing instances keep their own disks.",
+  "restore": "Downloaded again the next time an instance is created or an image is needed.",
+  "minSize": "500MB"
+}

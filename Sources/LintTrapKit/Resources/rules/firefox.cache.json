@@ -1,0 +1,17 @@
+{
+  "id": "firefox.cache",
+  "name": "Firefox cache",
+  "category": "browsers",
+  "tier": "safe",
+  "detect": {
+    "kind": "paths",
+    "paths": [
+      "~/Library/Caches/Firefox/Profiles/*/cache2",
+      "~/Library/Caches/Firefox/Profiles/*/startupCache"
+    ]
+  },
+  "remove": { "kind": "delete" },
+  "why": "Disk cache and startup cache from the local part of each Firefox profile. The profile with cookies, history, sessions and extensions is stored elsewhere and is not touched.",
+  "restore": "Automatic. Pages load from the network until the cache fills again. The next start can be slower once.",
+  "minSize": "200MB"
+}

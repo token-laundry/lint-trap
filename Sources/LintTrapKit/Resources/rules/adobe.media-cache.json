@@ -1,0 +1,17 @@
+{
+  "id": "adobe.media-cache",
+  "name": "Adobe media cache",
+  "category": "design",
+  "tier": "safe",
+  "detect": {
+    "kind": "paths",
+    "paths": [
+      "~/Library/Application Support/Adobe/Common/Media Cache Files",
+      "~/Library/Application Support/Adobe/Common/Media Cache"
+    ]
+  },
+  "remove": { "kind": "delete" },
+  "why": "Conformed audio, peak files and the media cache database that Premiere Pro, After Effects and other Adobe video apps build from imported media. Projects and source media are not here.",
+  "restore": "Automatic. The apps rebuild cache files when a project opens, which takes a while for large projects.",
+  "minSize": "500MB"
+}

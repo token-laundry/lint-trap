@@ -1,0 +1,11 @@
+{
+  "id": "edge.cache",
+  "name": "Microsoft Edge cache",
+  "category": "browsers",
+  "tier": "safe",
+  "detect": { "kind": "paths", "paths": ["~/Library/Caches/Microsoft Edge"] },
+  "remove": { "kind": "delete" },
+  "why": "Edge's cache directory, kept apart from the profiles. Cookies, history, sessions, extensions and passwords live in the profile and are not touched.",
+  "restore": "Automatic. Pages load from the network until the cache fills again.",
+  "minSize": "200MB"
+}

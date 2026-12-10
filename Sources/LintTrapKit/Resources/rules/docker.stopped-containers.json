@@ -1,0 +1,16 @@
+{
+  "id": "docker.stopped-containers",
+  "name": "Docker stopped containers",
+  "category": "containers",
+  "tier": "review",
+  "detect": {
+    "kind": "command",
+    "command": ["docker", "system", "df", "--format", "json"],
+    "sizeField": "Reclaimable",
+    "filter": { "Type": "Containers" }
+  },
+  "remove": { "kind": "command", "command": ["docker", "container", "prune", "--force"] },
+  "why": "Writable layers of containers that are not running. Files written inside a stopped container are lost with it.",
+  "restore": "Start a new container from the image. Changes made inside the old container do not come back.",
+  "minSize": "100MB"
+}

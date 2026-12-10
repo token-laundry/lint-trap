@@ -1,0 +1,11 @@
+{
+  "id": "lmstudio.models",
+  "name": "LM Studio models",
+  "category": "ai",
+  "tier": "review",
+  "detect": { "kind": "paths", "paths": ["~/.lmstudio/models"] },
+  "remove": { "kind": "trash" },
+  "why": "Model files downloaded in LM Studio. Models you imported yourself also live here and may not be downloadable again.",
+  "restore": "Download the models again from LM Studio's Discover tab. Imported files have to be imported again from their source.",
+  "minSize": "1GB"
+}
