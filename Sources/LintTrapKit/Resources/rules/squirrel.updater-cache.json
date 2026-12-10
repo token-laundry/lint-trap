@@ -1,0 +1,11 @@
+{
+  "id": "squirrel.updater-cache",
+  "name": "App updater leftovers (ShipIt)",
+  "category": "ai",
+  "tier": "safe",
+  "detect": { "kind": "paths", "paths": ["~/Library/Caches/*.ShipIt"] },
+  "remove": { "kind": "delete" },
+  "why": "Update archives and logs that the Squirrel updater of Electron apps such as Claude, Slack, VS Code and Discord leaves behind after an update.",
+  "restore": "Automatic. The app downloads the next update when one is released.",
+  "minSize": "100MB"
+}

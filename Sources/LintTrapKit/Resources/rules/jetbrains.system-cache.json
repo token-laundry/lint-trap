@@ -1,0 +1,11 @@
+{
+  "id": "jetbrains.system-cache",
+  "name": "JetBrains IDE caches",
+  "category": "apps",
+  "tier": "review",
+  "detect": { "kind": "paths", "paths": ["~/Library/Caches/JetBrains/*"] },
+  "remove": { "kind": "trash" },
+  "why": "System directory of each JetBrains IDE version: indexes, caches and local history. Folders of IDE versions you no longer use are often large.",
+  "restore": "The IDE rebuilds indexes and caches when it opens a project, which takes a while. Local history is lost.",
+  "minSize": "500MB"
+}

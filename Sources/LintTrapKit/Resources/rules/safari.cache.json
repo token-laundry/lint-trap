@@ -1,0 +1,17 @@
+{
+  "id": "safari.cache",
+  "name": "Safari cache",
+  "category": "browsers",
+  "tier": "safe",
+  "detect": {
+    "kind": "paths",
+    "paths": [
+      "~/Library/Caches/com.apple.Safari",
+      "~/Library/Containers/com.apple.Safari/Data/Library/Caches"
+    ]
+  },
+  "remove": { "kind": "delete" },
+  "why": "Web content cache of Safari. Cookies, history, sessions and website data are stored elsewhere and are not touched.",
+  "restore": "Automatic. Pages load from the network until the cache fills again.",
+  "minSize": "200MB"
+}

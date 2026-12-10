@@ -1,0 +1,11 @@
+{
+  "id": "ollama.models",
+  "name": "Ollama models",
+  "category": "ai",
+  "tier": "review",
+  "detect": { "kind": "paths", "paths": ["~/.ollama/models"] },
+  "remove": { "kind": "trash" },
+  "why": "Model weights pulled with Ollama. Removing them removes every local model at once, including models created with a Modelfile.",
+  "restore": "Pull the models you need again with ollama pull. Models created from a Modelfile need to be created again.",
+  "minSize": "1GB"
+}

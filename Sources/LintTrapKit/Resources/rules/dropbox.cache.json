@@ -1,0 +1,11 @@
+{
+  "id": "dropbox.cache",
+  "name": "Dropbox cache",
+  "category": "cloud",
+  "tier": "review",
+  "detect": { "kind": "paths", "paths": ["~/Dropbox/.dropbox.cache/*"] },
+  "remove": { "kind": "trash" },
+  "why": "Hidden cache and staging folder of the classic Dropbox app. Dropbox clears it every three days by itself. The synced files are not touched.",
+  "restore": "Nothing to restore. Quit Dropbox first so no upload or download is using the staging area.",
+  "minSize": "200MB"
+}

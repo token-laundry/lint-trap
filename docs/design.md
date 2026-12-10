@@ -200,18 +200,18 @@ Paths are matched per component with `fnmatch` globs (`*`, `?`, `[...]`); a lead
 | Category | Safe | Review |
 |---|---|---|
 | AI | updater caches (`*.ShipIt`), HF `xet`/temp | Ollama models, HuggingFace hub, LM Studio models, Claude desktop VM bundles, Claude Code transcripts older than 90 days |
-| Containers | | Docker build cache, dangling images, stopped containers, unused volumes (each separate, via `docker`), Colima/Lima images |
+| Containers | | Docker build cache, unused images (dangling included, `docker image prune --all`), stopped containers, unused volumes (each separate, via `docker`), Colima/Lima images |
 | Languages | go-build, npm cache, pnpm store prune, pip, uv cache, cargo registry cache, golangci-lint, SwiftPM cache | `~/go/pkg/mod`, stale `node_modules`, `target`, `.venv`, `.terraform` |
 | Apple dev | DerivedData, unavailable simulators (`simctl delete unavailable`) | iOS DeviceSupport, old simulators runtimes, Xcode Archives |
 | Package managers | Homebrew cache (`brew cleanup --prune=all`) | |
-| Apps | Spotify, Slack, Discord, Teams, Zoom, VS Code and JetBrains caches | |
+| Apps | Spotify, Slack, Discord, Teams, Zoom, VS Code caches | JetBrains system directories (they hold local history) |
 | Browsers | Safari, Chrome, Firefox, Arc, Edge, Brave caches only. Never cookies, history, sessions or profiles | |
 | Design | Figma, Sketch caches, Adobe media cache | Final Cut and Premiere render files |
 | Cloud | | Google Drive, Dropbox, OneDrive local caches (cache folders only, never the synced folder) |
-| System | user logs, crash reports, Trash | Aerial wallpaper videos, old installers in Downloads |
+| System | user logs, crash reports | Trash (it does not come back), aerial wallpaper videos (`aerials/videos/*.mov` only), old installers in Downloads |
 | Leftovers | | Orphaned data of apps no longer installed |
 
-Paths marked from memory (Claude VM bundles, aerial videos subfolder) must be verified during implementation before the rule ships.
+Paths marked from memory must be verified during implementation before the rule ships. The aerial videos folder was confirmed on a Mac: `~/Library/Application Support/com.apple.wallpaper/aerials/videos` holds only downloaded `.mov` files, with the manifest, thumbnails and the wallpaper store next to it. Claude desktop VM bundles are not in the catalog yet: the bundle keeps session data next to the downloadable root filesystem and the restore behaviour is unconfirmed.
 
 ## 9. Scanner
 

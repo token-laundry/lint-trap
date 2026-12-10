@@ -1,0 +1,11 @@
+{
+  "id": "macos.aerial-videos",
+  "name": "Aerial wallpaper and screen saver videos",
+  "category": "system",
+  "tier": "review",
+  "detect": { "kind": "paths", "paths": ["~/Library/Application Support/com.apple.wallpaper/aerials/videos/*.mov"] },
+  "remove": { "kind": "trash" },
+  "why": "Aerial videos macOS downloaded for wallpapers and screen savers. The catalog, thumbnails and your wallpaper choice live next to this folder and are not touched.",
+  "restore": "Download them again in System Settings, Wallpaper or Screen Saver, with the download button next to each aerial. The current aerial wallpaper shows no video until it is downloaded again.",
+  "minSize": "500MB"
+}
