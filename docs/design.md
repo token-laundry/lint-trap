@@ -1,0 +1,373 @@
+# Lint Trap: design
+
+Status: accepted, 2026-12-10. Changes go through a PR that updates this file.
+Working name: **Lint Trap** (repo `token-laundry/lint-trap`, CLI `linttrap`, bundle id `dev.tokenlaundry.linttrap`)
+
+## TL;DR
+
+- A native macOS app that answers three questions: how healthy is my disk, what is eating it, what can I safely get back.
+- It never deletes on its own. It recommends, explains, and the user approves every cleanup.
+- Swift 6 + SwiftUI, macOS 14+, zero third-party dependencies, Apache-2.0.
+- No App Store and no Apple Developer account needed to build, run, or ship v0. A $99/yr Developer ID only buys a smoother install for strangers and can be added later without code changes.
+- The market is crowded with cleaners. The gap is a health-first tool with an auditable rule catalog that knows about AI and dev tooling bloat.
+
+## 1. Problem
+
+AI tooling and dev tooling fill disks silently: VM images, model weights, build caches, container layers, updater leftovers. macOS shows "System Data: 180 GB" and nothing actionable. Paid cleaners solve it with a big "Clean" button that users rightly distrust.
+
+Measured on one developer Mac (460 GB disk, 72 GB free) in December 2026:
+
+| Path | Size | Covered by typical cleaners |
+|---|---|---|
+| `~/Library/Containers/com.docker.docker` | 73 GB | partly (needs `docker` CLI, not `rm`) |
+| `~/Library/Application Support/com.apple.wallpaper` | 56 GB | no (aerial wallpaper videos) |
+| `~/Library/Application Support/Claude` | 15 GB | no |
+| `~/Library/Caches/go-build` | 14 GB | yes |
+| `~/go/pkg` | 12 GB | sometimes |
+| `~/Library/Application Support/Google` + `Caches/Google` | 17 GB | partly |
+| `~/Downloads` | 9 GB | no |
+| `~/Library/Caches/com.spotify.client` | 6.4 GB | yes |
+| `~/.npm`, `~/.cache`, Homebrew cache, DerivedData | ~9 GB | yes |
+
+Roughly 200 GB of 390 GB used is in places a user never sees. About 40 GB is zero-risk, the rest needs a human decision. That split is the product.
+
+## 2. Market
+
+### Open source
+
+| Project | Stars | License | Stack | What it is | Gap |
+|---|---|---|---|---|---|
+| [Mole](https://github.com/tw93/Mole) | 77.8k | GPL-3.0 | Shell core, native apps | The dominant one. clean, uninstall, analyze, purge, optimize, `--dry-run`, whitelist | Cleaner-first. `clean` and `purge` delete permanently. No trend or forecast. GPL |
+| [Pearcleaner](https://github.com/alienator88/Pearcleaner) | 15.3k | source-available (not OSI) | Swift | App uninstaller with leftover search | Not a disk health tool |
+| [PureMac](https://github.com/momenbasel/PureMac) | 8.4k | MIT | SwiftUI | CleanMyMac clone, scheduled auto-clean | Auto-clean is the opposite of approve-first |
+| [Mac Sai](https://github.com/iliyami/MacSai) | 2.3k | BSD-3 | Swift 6, SwiftUI | Cleaner + optimizer + malware scanner, notarized | Kitchen sink |
+| [ClearDisk](https://github.com/bysiber/cleardisk) | 0.8k | MIT | Swift | Menu bar dev cache cleaner, knows Ollama and HuggingFace, unsigned | Closest in spirit and further along than it looks: 79 caches, risk levels, per-cache descriptions, 90-day forecast, notifications, Sparkle updates. No whole-disk explorer, rules live in code, dev caches only |
+| [Harbofly](https://github.com/carloshpdoc/Harbofly) | <100 | GPL-3.0 | Swift | Menu bar + CLI, dev caches and LLM weights, Trash-first | Very early |
+| dust, gdu, dua-cli | 6k to 13k | MIT/Apache | Rust/Go | Terminal disk usage analyzers | No recommendations, no macOS knowledge |
+
+### Paid
+
+CleanMyMac (subscription), DaisyDisk (one-time, the best visual explorer), plus a wave of 2026 App Store apps aimed at dev and LLM caches (SpaceWise, Dev Disk Hygiene, DevPowerCleanup, Yokoi). The wave confirms the problem is real and that the App Store sandbox limits what those apps can reach.
+
+### Practices worth copying
+
+- Dry-run and preview before anything is removed (Mole, dehoard).
+- Trash-first for anything not trivially regenerable (Harbofly, Mole `analyze`).
+- Staleness heuristics: artifacts of projects touched in the last 7 days are unselected (Mole `purge`).
+- Refuse when the allowlist cannot be read, instead of running without it (Mole).
+- Use the owning tool's own command when one exists (`docker system prune`, `go clean -cache`) instead of `rm`.
+- Count APFS clones and hard links once.
+
+### Positioning
+
+Honest note: if all you want is free cleanup today, `brew install mole` does it. Lint Trap is worth building only for what the others do not do:
+
+1. **Health plus the whole disk.** State, trend, forecast, top growers, SMART status, and a whole-disk treemap in the same app as the recommendations. ClearDisk has the forecast but no explorer, DaisyDisk has the explorer but no idea what is safe.
+2. **Rules as reviewable data.** Each rule is one small JSON file saying what, why it is safe, how it comes back, and how it is removed. A PR adds a rule, no Swift needed.
+3. **Beyond dev caches.** Agent VM bundles, session transcripts, model weights, container disks, updater leftovers, aerial wallpapers, design and cloud app caches, leftovers of removed apps.
+4. **Approve-only, explained.** No scheduled auto-clean, no pre-ticked risky items, no fake urgency, full action log.
+
+### Feature decisions against the alternatives
+
+| Feature seen elsewhere | Decision | Why |
+|---|---|---|
+| Cache categories for design apps, cloud drives, browsers (Mole) | v1 | Only more rule files |
+| Whole-disk treemap (Mole, DaisyDisk) | v1 | The most visible feature in the category |
+| Orphan finder: leftovers of apps no longer installed (PureMac, Mole) | v1 | Directly disk space, Review tier |
+| SMART status | v1 | "Disk health" should include the physical disk |
+| Trashed vs actually reclaimed (ClearDisk), restore from history (Mac Sai) | v1 | Honest numbers, cheap with the action log |
+| Full app uninstaller | v1.1 | Reuses the orphan matcher |
+| Software update checker, CPU/GPU/temperature status, iPhone and Bluetooth | No | Different products. Stats (MIT) covers monitoring |
+| Optimize / maintenance tasks | No | Needs admin, benefit cannot be shown |
+| Cookies, browsing history | No | Privacy feature, frees megabytes, logs the user out |
+| File shredding, free space wiping | No | Ineffective on SSD with APFS |
+
+## 3. Principles
+
+1. Nothing is deleted without an explicit click on a screen that lists exact paths and sizes.
+2. No network, except one optional GitHub Releases version check.
+3. No root, no privileged helper, no kernel or system extension. User-domain only.
+4. Zero third-party dependencies. An app with Full Disk Access should be small enough to audit.
+5. When unsure, show and do not recommend.
+
+## 4. Decisions
+
+| Topic | Decision | Why |
+|---|---|---|
+| Language/UI | Swift 6, SwiftUI, AppKit only where SwiftUI falls short | Native file APIs, Trash, TCC, menu bar. Tauri/Electron would ship a 100 MB+ runtime in a disk-space tool and still need native code for scanning |
+| Min OS | macOS 14, arm64 + x86_64 | Observation, MenuBarExtra, Swift Charts, SMAppService all available |
+| Layout | SwiftPM package `LintTrapKit` (core) + `linttrap` (CLI) + app target generated by XcodeGen from `project.yml` | Core is testable without UI, no `.xcodeproj` merge conflicts, agent friendly |
+| Sandbox | Off. Hardened runtime on | Sandbox cannot read `~/Library` of other apps |
+| Permissions | Works without Full Disk Access, asks for it in onboarding, shows what is hidden without it | Degrades instead of blocking |
+| Dependencies | None | Principle 4 |
+| Rule format | JSON, one file per rule, bundled, validated in CI | No YAML parser dependency |
+| Storage | `~/Library/Application Support/LintTrap/`: `history.jsonl`, `settings.json`, `ignore.json`. Log in `~/Library/Logs/LintTrap/actions.jsonl` | Plain files, no database |
+| Updates | Version check against GitHub Releases, link to release. No Sparkle in v1 | Fewer moving parts. `brew upgrade` covers it |
+| Releases | Built and published by GitHub Actions from `main`, see [releasing.md](releasing.md) | No release is ever built on a laptop |
+| Icon | Dryer drum: the door ring doubles as the disk usage gauge, same shape in the menu bar | One mark for the app and the live indicator |
+| License | Apache-2.0 with a `NOTICE` file | The Token Laundry default. No code is copied from GPL projects |
+| Telemetry | None, ever | |
+
+## 5. Distribution without the App Store
+
+No Apple license is required. The App Store is not an option anyway, since its sandbox forbids what this app does.
+
+| Route | Cost | User experience |
+|---|---|---|
+| **Build from source** (`make install`) | 0 | No Gatekeeper prompt at all. Locally built apps carry no quarantine flag |
+| **Ad-hoc signed zip/dmg on GitHub Releases** | 0 | First launch is blocked. User opens System Settings > Privacy & Security > Open Anyway, or runs `xattr -dr com.apple.quarantine /Applications/LintTrap.app`. Since macOS 15 the old right-click > Open shortcut is gone |
+| **Own Homebrew tap** (`token-laundry/homebrew-tap`) | 0 | `brew install --cask token-laundry/tap/lint-trap`. The cask strips quarantine in `postflight` |
+| Official homebrew-cask | needs Developer ID | Homebrew 5 deprecated `--no-quarantine` and announced that casks failing Gatekeeper leave the main repo from 2026-09-01. Not verified whether that landed on schedule |
+| **Developer ID + notarization** | $99/yr | Double-click works. Eligible for official homebrew-cask |
+
+Known cost of the free route: an ad-hoc signature has no stable identity, so macOS forgets the Full Disk Access grant after every update. The user re-toggles it once per release. A Developer ID fixes that.
+
+**Decision:** v0.x ships source build + ad-hoc release + own tap. Buy a Developer ID when the app is announced to people outside the org. The only change is one CI step (`codesign` identity + `notarytool`).
+
+## 6. Health model
+
+No invented score. Three states from free space, plus a forecast.
+
+| State | Rule |
+|---|---|
+| Healthy | free >= 20% and >= 50 GB |
+| Tight | free < 20% or < 50 GB |
+| Critical | free < 10% or < 20 GB (macOS upgrades and APFS snapshots start failing around here) |
+
+Shown next to it:
+
+- **Free now** and **free after cleanup**, split into Safe and Review.
+- **Purgeable** space macOS will release itself (`volumeAvailableCapacityForImportantUsage` minus `volumeAvailableCapacity`) and local Time Machine snapshots. Informational in v1.
+- **Forecast**: linear fit over the last 14 daily samples. "Full in ~N days", hidden when the trend is flat or history is under 7 days.
+- **Top growers**: rule categories and folders that grew most in 7 days.
+- **Physical disk**: SMART status of the internal disk as reported by `diskutil info` (Verified / Failing / Not supported), no admin rights. A Failing status overrides the state with a "back up now" banner. Wear level details are out of scope for v1.
+
+## 7. Safety model
+
+### Tiers
+
+| Tier | Meaning | Default selection | Removal |
+|---|---|---|---|
+| **Safe** | Regenerates by itself, no user state. Caches, build output, updater leftovers, logs | Pre-selected | Permanent (owner tool's command if one exists) |
+| **Review** | Comes back with a cost: re-download, rebuild, re-pull. Models, images, stale `node_modules`, simulators, old installers, aerial videos | Not selected | Trash, or owner tool's command |
+| **Manual** | User data. Large and old files | Never recommended. Explorer only | Trash |
+
+Every item shows: size, last used, why it is in this tier, how it comes back, exact path or command.
+
+### Hard guarantees in the delete engine
+
+- Target's resolved real path must be inside the user's home and inside a root declared by the rule. Symlinks are never followed.
+- Hard denylist that no rule can override: `~/.ssh`, `~/.gnupg`, Keychains, `~/Documents`, `~/Desktop`, `~/Pictures`, Mail, Messages, any `.git` directory, cloud-synced folders (`~/Library/CloudStorage`, `Mobile Documents`), anything git-tracked.
+- The item is re-checked right before deletion (same inode, still matches the rule). A stale scan cannot delete something new.
+- App caches are skipped while the owning app is running, unless the rule says it is safe.
+- Dataless (cloud placeholder) files are never read, so a scan never triggers downloads.
+- If `ignore.json` or the rule catalog fails to load, cleanup refuses to run.
+- Every action is appended to `actions.jsonl` with time, rule id, path, bytes, method, result.
+- No `sh -c`. External tools run via `Process` with argument arrays and a fixed executable lookup.
+
+## 8. Rule catalog
+
+```json
+{
+  "id": "go.build-cache",
+  "name": "Go build cache",
+  "category": "dev",
+  "tier": "safe",
+  "detect": { "paths": ["~/Library/Caches/go-build"] },
+  "remove": { "command": ["go", "clean", "-cache"], "fallback": "delete" },
+  "why": "Compiled package cache. Go rebuilds it on the next build.",
+  "restore": "Automatic. First build after cleanup is slower.",
+  "minSize": "500MB"
+}
+```
+
+Detect kinds:
+
+- `paths`: fixed paths and globs under home.
+- `artifact`: directory names found during the full scan (`node_modules`, `target`, `.venv`, `.terraform`, `DerivedData`, `.build`, `dist`) with a marker file in the parent (`package.json`, `Cargo.toml`, ...). Stale when the project has no file change in 30 days. Fresh ones are listed but unselected.
+- `downloads`: files in `~/Downloads` matching extensions and age (`.dmg`, `.pkg`, `.zip` older than 30 days).
+- `command`: size comes from a tool (`docker system df --format json`).
+- `orphan`: folders in `~/Library/{Application Support,Caches,Containers,Group Containers,Preferences,Logs,Saved Application State,HTTPStorages,WebKit}` named after a bundle id that matches no installed app (Spotlight `kMDItemCFBundleIdentifier` plus a scan of `/Applications` and `~/Applications`). Always Review tier, always Trash, never pre-selected. Skipped: `com.apple.*`, names that are not bundle ids, anything modified in the last 30 days, bundle ids of installed Homebrew formulae and running processes.
+
+Remove kinds: `delete` (permanent), `trash`, `command`.
+
+### v1 catalog (about 45 rules)
+
+| Category | Safe | Review |
+|---|---|---|
+| AI | updater caches (`*.ShipIt`), HF `xet`/temp | Ollama models, HuggingFace hub, LM Studio models, Claude desktop VM bundles, Claude Code transcripts older than 90 days |
+| Containers | | Docker build cache, dangling images, stopped containers, unused volumes (each separate, via `docker`), Colima/Lima images |
+| Languages | go-build, npm cache, pnpm store prune, pip, uv cache, cargo registry cache, golangci-lint, SwiftPM cache | `~/go/pkg/mod`, stale `node_modules`, `target`, `.venv`, `.terraform` |
+| Apple dev | DerivedData, unavailable simulators (`simctl delete unavailable`) | iOS DeviceSupport, old simulators runtimes, Xcode Archives |
+| Package managers | Homebrew cache (`brew cleanup -s`) | |
+| Apps | Spotify, Slack, Discord, Teams, Zoom, VS Code and JetBrains caches | |
+| Browsers | Safari, Chrome, Firefox, Arc, Edge, Brave caches only. Never cookies, history, sessions or profiles | |
+| Design | Figma, Sketch caches, Adobe media cache | Final Cut and Premiere render files |
+| Cloud | | Google Drive, Dropbox, OneDrive local caches (cache folders only, never the synced folder) |
+| System | user logs, crash reports, Trash | Aerial wallpaper videos, old installers in Downloads |
+| Leftovers | | Orphaned data of apps no longer installed |
+
+Paths marked from memory (Claude VM bundles, aerial videos subfolder) must be verified during implementation before the rule ships.
+
+## 9. Scanner
+
+- `getattrlistbulk` per directory, one syscall per batch of entries, requesting name, type, allocated size, inode, link count, flags, mtime. Fallback to `readdir` + `lstat` on filesystems that do not support it.
+- Parallel directory walk with a bounded `TaskGroup` (cores x 2).
+- Sizes are allocated bytes, not logical. Hard links counted once by inode. Mount points are not crossed. Known duplicate-entry bug in `getattrlistbulk` on macOS 15 is guarded by inode de-duplication per directory.
+- APFS clones are flagged as "may free less than shown".
+- Output is an in-memory tree pruned to directories over 1 MB plus rule matches. Target: home directory with 2M files in under 30 s cold, under 10 s warm.
+- Two modes: **quick** (only rule paths, runs daily in the background for history) and **full** (whole home, on demand, feeds the explorer and artifact rules).
+
+## 10. UI
+
+One window, sidebar with four sections, plus a menu bar item. Standard macOS look, no custom chrome.
+
+### Overview
+
+```
++--------------------------------------------------------------+
+| Lint Trap                                    [Scan]          |
++-----------+--------------------------------------------------+
+| Overview  |  Macintosh HD            TIGHT                   |
+| Clean up  |  [##########################........] 72 GB free |
+| Explore   |  of 460 GB    full in ~24 days at this pace      |
+| History   |                                                  |
+|           |  You can get back                                |
+|           |  +----------------+  +----------------+          |
+|           |  | 41 GB  Safe    |  | 96 GB  Review  |          |
+|           |  | [Review & clean]|  | [Take a look] |          |
+|           |  +----------------+  +----------------+          |
+|           |                                                  |
+|           |  Grew most this week                             |
+|           |  Docker            +8.2 GB  ####                 |
+|           |  Go build cache    +3.1 GB  ##                   |
+|           |  Claude            +1.4 GB  #                    |
+|           |                                                  |
+|           |  Where it goes                                   |
+|           |  [Apps|Dev|AI|Containers|Media|System|Other]     |
++-----------+--------------------------------------------------+
+```
+
+### Clean up
+
+Grouped list, Safe first. Each row: checkbox, name, size, last used, tier badge. Expanding a row shows why, how it comes back, and the exact paths or command. A sticky footer shows the running total and one button.
+
+```
+| [x] Go build cache              14.0 GB   Safe    used today |
+|     Compiled package cache. Go rebuilds it on next build.    |
+|     Runs: go clean -cache                                    |
+| [x] Homebrew downloads           1.7 GB   Safe               |
+| [ ] Aerial wallpaper videos     56.0 GB   Review  3 months   |
+| [ ] Docker build cache          22.4 GB   Review             |
++--------------------------------------------------------------+
+| Selected 15.7 GB (2 items)              [Review 2 actions]   |
+```
+
+"Review N actions" opens a confirmation sheet listing every path and command with its method (Delete / Trash / Command). The only destructive button is on that sheet. After it runs: a result list per item with failures, and two separate totals, "freed now" and "in Trash, freed when you empty it", measured from the volume's free space before and after, not summed from estimates. Per-row "Never suggest this" writes to `ignore.json`.
+
+### Explore
+
+Two synchronized panes over the full scan: a squarified treemap on the left and an outline list sorted by size on the right. Selecting in one selects in the other.
+
+- Treemap drawn with SwiftUI `Canvas`, two levels deep from the current folder, items under 0.5% of the view merged into "other". Click drills in, breadcrumb goes back.
+- Color encodes one thing only: Safe rule match, Review rule match, or neutral.
+- Actions on a selection: Quick Look, Reveal in Finder, Move to Trash (with the same confirmation sheet). Rule matches link to their Clean up row.
+- Default root is the home folder. The volume root is available but system folders are view-only.
+
+### History
+
+Free space over time (Swift Charts), stacked area by category, and the action log. Entries that went to Trash and are still there get a Restore button (Finder "Put Back" semantics via the recorded original path). Permanent deletions are listed without it.
+
+### Menu bar
+
+Small ring gauge. Popover: state, free space, reclaimable Safe total, top grower, "Open Lint Trap". No cleaning from the menu bar.
+
+### Notifications
+
+Only on state change (to Tight or Critical) and when a single category grows more than 10 GB in 7 days. Off switch in Settings.
+
+### Onboarding
+
+Three steps: what it does and does not do, Full Disk Access (deep link to the settings pane, live check), first scan.
+
+## 11. CLI
+
+Same core, useful for scripts, CI images and agents. Read-only by default.
+
+```
+linttrap status [--json]
+linttrap scan [--full] [--json]
+linttrap rules
+linttrap clean --rule <id>... [--yes]     # prints the plan and exits without --yes
+```
+
+## 12. Repository layout
+
+```
+lint-trap/
+  Package.swift
+  project.yml                 # XcodeGen, app target only
+  Makefile                    # build, test, app, install, release
+  Sources/
+    LintTrapKit/
+      Scan/                   # BulkDirectoryReader, Scanner, SizeTree
+      Rules/                  # Rule, RuleCatalog, Matchers
+      Clean/                  # Plan, Guard, Executor, ActionLog
+      Health/                 # VolumeInfo, History, Forecast
+      Resources/rules/*.json
+    linttrap/                 # CLI
+    LintTrapApp/              # SwiftUI
+  Tests/LintTrapKitTests/
+  .github/workflows/          # test, release
+```
+
+Key interfaces, fixed before parallel work starts:
+
+```swift
+protocol Scanning   { func scan(_ root: URL, mode: ScanMode) -> AsyncStream<ScanEvent> }
+struct Finding      { let rule: Rule; let items: [Item]; let bytes: Int64; let lastUsed: Date? }
+struct CleanPlan    { let actions: [CleanAction] }          // built from user selection
+protocol Cleaning   { func execute(_ plan: CleanPlan) -> AsyncStream<ActionResult> }
+struct HealthReport { let state: HealthState; let free, total, purgeable: Int64; let forecastDays: Int? }
+```
+
+## 13. Testing
+
+- Scanner: fixture trees in a temp dir (hard links, symlinks, sparse files), compared against `du -sk`.
+- Guard: table-driven tests that every denylisted and out-of-root path is refused, including symlink escapes.
+- Executor: only ever run against temp dirs in tests. Commands are injected and faked.
+- Catalog: CI validates every rule file against the schema and checks no rule root is outside home or inside the denylist.
+- UI: view models tested with a fake scanner. Manual pass on a real machine before each release.
+
+## 14. Milestones
+
+| # | Scope | Done when | Parallel |
+|---|---|---|---|
+| M0 | Repo scaffold, interfaces from section 12, CI running tests | `swift test` green in CI | |
+| M1 | Scanner + `linttrap status` and `scan` | Matches `du` within 1% on home, under 30 s | A |
+| M2 | Rule engine + 45 rule catalog + orphan matcher + `linttrap rules` | Findings on a real machine look right, zero false orphans on two test machines | B |
+| M3 | Guard, executor, action log with restore, `linttrap clean` | Guard tests pass, dry plan output reviewed | after M2 |
+| M4 | App: Overview (incl. SMART) + Clean up + confirmation sheet | Full approve flow works end to end | C (mock data first) |
+| M5a | Explore: treemap + outline | 2M-file tree stays at 60 fps while drilling | D, after M1 |
+| M5b | History, menu bar, notifications, onboarding | | after M4 |
+| M6 | Ad-hoc signed release, dmg, tap, README | Fresh Mac installs via tap | |
+
+M1, M2 and M4 can run as three parallel agents once M0 is merged. M5a starts as a fourth when M1 lands.
+
+## 15. Out of scope for v1
+
+Full app uninstaller (v1.1, reuses the orphan matcher), duplicate finder, malware scanning, software update checking, CPU/GPU/temperature monitoring, memory or CPU "optimization", maintenance tasks, cookie and history clearing, file shredding and free space wiping, system-domain cleanup needing root, deleting Time Machine snapshots, scheduled auto-clean, external volumes, SSD wear details, localization.
+
+## 16. Decided
+
+1. Name: Lint Trap.
+2. Developer ID: not for v0.x. Revisit before announcing the app outside the org.
+3. License: Apache-2.0 with `NOTICE`.
+
+## Sources
+
+- [Mole](https://github.com/tw93/Mole), [Pearcleaner](https://github.com/alienator88/Pearcleaner), [PureMac](https://github.com/momenbasel/PureMac), [Mac Sai](https://github.com/iliyami/MacSai), [ClearDisk](https://github.com/bysiber/cleardisk), [Harbofly](https://github.com/carloshpdoc/Harbofly)
+- [Homebrew no longer allows bypassing Gatekeeper (HN)](https://news.ycombinator.com/item?id=45907259)
+- [Handling macOS Gatekeeper as an unsigned indie dev](https://dev.to/hiyoyok/handling-macos-gatekeeper-as-an-unsigned-indie-dev-the-xattr-struggle-1028)
+- [getattrlistbulk duplicate entries on macOS 15](https://developer.apple.com/forums/thread/766035)
+- [readdir vs getdirentriesattr, filesystem-dev](https://lists.apple.com/archives/filesystem-dev/2019/Apr/msg00003.html)
