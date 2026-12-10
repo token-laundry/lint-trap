@@ -7,42 +7,6 @@ public protocol GitTrackedChecking: Sendable {
     func containsTrackedFiles(repository: String, relativePath: String) throws -> Bool
 }
 
-/// What an external tool returned.
-public struct GitCommandOutput: Sendable, Equatable {
-    public let status: Int32
-    public let stdout: Data
-
-    public init(status: Int32, stdout: Data) {
-        self.status = status
-        self.stdout = stdout
-    }
-}
-
-/// Runs an executable with an argument array. Never a shell.
-public protocol GitCommandRunning: Sendable {
-    func run(_ executable: String, arguments: [String], environment: [String: String]) throws -> GitCommandOutput
-}
-
-/// Runs the executable through `Process` with exactly the given environment.
-public struct GitProcessRunner: GitCommandRunning {
-    public init() {}
-
-    public func run(_ executable: String, arguments: [String], environment: [String: String]) throws -> GitCommandOutput {
-        let process = Process()
-        let stdout = Pipe()
-        process.executableURL = URL(fileURLWithPath: executable)
-        process.arguments = arguments
-        process.environment = environment
-        process.standardInput = FileHandle.nullDevice
-        process.standardOutput = stdout
-        process.standardError = FileHandle.nullDevice
-        try process.run()
-        let data = stdout.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        return GitCommandOutput(status: process.terminationStatus, stdout: data)
-    }
-}
-
 public enum GitCheckError: Error, Equatable {
     case gitNotFound
     case gitFailed(Int32)
@@ -69,10 +33,10 @@ public struct GitLsFilesCheck: GitTrackedChecking {
         "PATH": "/usr/bin:/bin",
     ]
 
-    let runner: any GitCommandRunning
+    let runner: any CommandRunning
     let executables: [String]
 
-    public init(runner: any GitCommandRunning = GitProcessRunner(), executables: [String] = GitLsFilesCheck.standardExecutables) {
+    public init(runner: any CommandRunning = ProcessCommandRunner(), executables: [String] = GitLsFilesCheck.standardExecutables) {
         self.runner = runner
         self.executables = executables
     }
@@ -83,8 +47,8 @@ public struct GitLsFilesCheck: GitTrackedChecking {
         }
         // core.fsmonitor can name a program in the repository's own config. Never run it.
         let arguments = ["-c", "core.fsmonitor=false", "-C", repository, "ls-files", "-z", "--", relativePath]
-        let output = try runner.run(git, arguments: arguments, environment: Self.environment)
-        guard output.status == 0 else { throw GitCheckError.gitFailed(output.status) }
-        return !output.stdout.isEmpty
+        let output = try runner.run(Command(.path(git), arguments: arguments, environment: Self.environment))
+        guard output.exitCode == 0 else { throw GitCheckError.gitFailed(output.exitCode) }
+        return !output.stdoutBytes.isEmpty
     }
 }
