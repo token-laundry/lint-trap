@@ -101,7 +101,7 @@ Honest note: if all you want is free cleanup today, `brew install mole` does it.
 | Permissions | Works without Full Disk Access, asks for it in onboarding, shows what is hidden without it | Degrades instead of blocking |
 | Dependencies | None | Principle 4 |
 | Rule format | JSON, one file per rule, bundled, validated in CI | No YAML parser dependency |
-| Storage | `~/Library/Application Support/LintTrap/`: `history.jsonl`, `settings.json`, `ignore.json`. Log in `~/Library/Logs/LintTrap/actions.jsonl` | Plain files, no database |
+| Storage | `~/Library/Application Support/LintTrap/`: `history.jsonl`, `settings.json`, `ignore.json`, `background.json` (when the daily quick scan last ran and which notifications were already sent). Log in `~/Library/Logs/LintTrap/actions.jsonl` | Plain files, no database |
 | Updates | Version check against GitHub Releases, link to release. No Sparkle in v1 | Fewer moving parts. `brew upgrade` covers it |
 | Releases | Built and published by GitHub Actions from `main`, see [releasing.md](releasing.md) | No release is ever built on a laptop |
 | Icon | Dryer drum: the door ring doubles as the disk usage gauge, same shape in the menu bar | One mark for the app and the live indicator |
@@ -285,11 +285,16 @@ Free space over time (Swift Charts), stacked area by category, and the action lo
 
 ### Menu bar
 
-Small ring gauge. Popover: state, free space, reclaimable Safe total, top grower, "Open Lint Trap". No cleaning from the menu bar.
+Small ring gauge. Popover: state, free space, reclaimable Safe total, top grower, "Open Lint Trap". No cleaning from the menu bar. The ring fills with the used share of the disk and turns orange when Tight and red when Critical. "Open at login" in Settings registers the app as a login item through `SMAppService`, off by default.
 
 ### Notifications
 
-Only on state change (to Tight or Critical) and when a single category grows more than 10 GB in 7 days. Off switch in Settings.
+Only on state change (to Tight or Critical) and when a single category grows more than 10 GB in 7 days. Off switch in Settings. Asked for permission the first time there is something to post, not at launch.
+
+- State: only when it got worse since the last check. A recovery is silent, and the same state is announced at most once a day.
+- Growth: once per 7 days for the same rule or folder.
+
+A check runs every 15 minutes while the app is open. Once a day it also runs a quick scan of the rule locations and appends the bytes per rule to the history. The scan only reads.
 
 ### Onboarding
 
