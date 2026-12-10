@@ -8,30 +8,31 @@ import Testing
     private static let stand = "/bin/echo"
 
     @Test func asksGitWithAnArgumentArrayAndAFixedEnvironment() throws {
-        let runner = GitFakeRunner(stdout: "node_modules/a.js\0")
+        let runner = FakeRunner(stdout: "node_modules/a.js\0")
         let check = GitLsFilesCheck(runner: runner, executables: ["/nonexistent/git", Self.stand])
 
         #expect(try check.containsTrackedFiles(repository: "/repo", relativePath: "node_modules"))
         #expect(runner.calls == [[
             Self.stand, "-c", "core.fsmonitor=false", "-C", "/repo", "ls-files", "-z", "--", "node_modules",
         ]])
-        #expect(runner.environment["GIT_LITERAL_PATHSPECS"] == "1")
-        #expect(runner.environment["GIT_OPTIONAL_LOCKS"] == "0")
-        #expect(runner.environment["GIT_CONFIG_NOSYSTEM"] == "1")
-        #expect(runner.environment["GIT_CONFIG_GLOBAL"] == "/dev/null")
+        let environment = try #require(runner.commands.first?.environment)
+        #expect(environment["GIT_LITERAL_PATHSPECS"] == "1")
+        #expect(environment["GIT_OPTIONAL_LOCKS"] == "0")
+        #expect(environment["GIT_CONFIG_NOSYSTEM"] == "1")
+        #expect(environment["GIT_CONFIG_GLOBAL"] == "/dev/null")
     }
 
     @Test func emptyOutputMeansNothingIsTracked() throws {
-        let check = GitLsFilesCheck(runner: GitFakeRunner(), executables: [Self.stand])
+        let check = GitLsFilesCheck(runner: FakeRunner(), executables: [Self.stand])
         #expect(try !check.containsTrackedFiles(repository: "/repo", relativePath: "node_modules"))
     }
 
     @Test func failsWhenGitIsMissingOrFails() throws {
-        let missing = GitLsFilesCheck(runner: GitFakeRunner(), executables: ["/nonexistent/git"])
+        let missing = GitLsFilesCheck(runner: FakeRunner(), executables: ["/nonexistent/git"])
         #expect(throws: GitCheckError.gitNotFound) {
             try missing.containsTrackedFiles(repository: "/repo", relativePath: "x")
         }
-        let failing = GitLsFilesCheck(runner: GitFakeRunner(status: 128, stdout: "x"), executables: [Self.stand])
+        let failing = GitLsFilesCheck(runner: FakeRunner(exitCode: 128, stdout: "x"), executables: [Self.stand])
         #expect(throws: GitCheckError.gitFailed(128)) {
             try failing.containsTrackedFiles(repository: "/repo", relativePath: "x")
         }
@@ -43,11 +44,15 @@ import Testing
     }
 
     @Test func processRunnerPassesArgumentsWithoutAShell() throws {
-        let runner = GitProcessRunner()
-        let output = try runner.run("/bin/echo", arguments: ["a b", "$HOME", ";", "*"], environment: [:])
-        #expect(output == GitCommandOutput(status: 0, stdout: Data("a b $HOME ; *\n".utf8)))
+        let runner = ProcessCommandRunner()
+        let output = try runner.run(Command(.path("/bin/echo"), arguments: ["a b", "$HOME", ";", "*"], environment: [:]))
+        #expect(output == CommandOutput(exitCode: 0, stdoutBytes: Data("a b $HOME ; *\n".utf8)))
         #expect(throws: (any Error).self) {
-            try runner.run("/nonexistent/tool", arguments: [], environment: [:])
+            try runner.run(Command(.path("/nonexistent/tool"), environment: [:]))
+        }
+        // A relative path is never resolved against the working directory.
+        #expect(throws: CommandRunnerError.self) {
+            try runner.run(Command(.path("bin/echo")))
         }
     }
 
@@ -60,10 +65,10 @@ import Testing
         try f.file(repository + "/src/main.txt")
         try f.file(repository + "/node_modules/dep/index.txt")
         try f.file(repository + "/odd [name]*/file.txt")
-        let runner = GitProcessRunner()
+        let runner = ProcessCommandRunner()
         let environment = GitLsFilesCheck.environment
-        #expect(try runner.run(git, arguments: ["-C", repository, "init", "-q"], environment: environment).status == 0)
-        #expect(try runner.run(git, arguments: ["-C", repository, "add", "src"], environment: environment).status == 0)
+        #expect(try runner.run(Command(.path(git), arguments: ["-C", repository, "init", "-q"], environment: environment)).exitCode == 0)
+        #expect(try runner.run(Command(.path(git), arguments: ["-C", repository, "add", "src"], environment: environment)).exitCode == 0)
 
         let check = GitLsFilesCheck()
         #expect(try check.containsTrackedFiles(repository: repository, relativePath: "src"))

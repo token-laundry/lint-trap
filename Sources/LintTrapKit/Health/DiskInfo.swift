@@ -54,10 +54,10 @@ public struct DiskInfo: Sendable, Equatable {
 public struct SmartStatusReader: Sendable {
     public static let diskutil = URL(fileURLWithPath: "/usr/sbin/diskutil")
 
-    private let runner: HealthCommandRunning
+    private let runner: any CommandRunning
     private let executable: URL
 
-    public init(runner: HealthCommandRunning, executable: URL = SmartStatusReader.diskutil) {
+    public init(runner: any CommandRunning, executable: URL = SmartStatusReader.diskutil) {
         self.runner = runner
         self.executable = executable
     }
@@ -74,9 +74,9 @@ public struct SmartStatusReader: Sendable {
     }
 
     private func info(for target: String) async -> DiskInfo? {
-        guard let output = try? await runner.run(executable, arguments: ["info", "-plist", target]),
-            output.status == 0
+        guard let output = try? await runner.runInBackground(Command(.path(executable.path), arguments: ["info", "-plist", target])),
+            output.exitCode == 0
         else { return nil }
-        return try? DiskInfo.parse(output.stdout)
+        return try? DiskInfo.parse(output.stdoutBytes)
     }
 }
