@@ -154,6 +154,19 @@ Shown next to it:
 
 Every item shows: size, last used, why it is in this tier, how it comes back, exact path or command.
 
+### Rules that lose data
+
+Some Review rules remove data that cannot be brought back by a download or a rebuild, for example the contents of Docker volumes. Such a rule carries a `dataLoss` sentence that says what is gone for good. The rules stay available, and the user is told exactly what is lost before approving.
+
+- A rule with `dataLoss` must be tier Review and its removal may not have a `delete` fallback. The validator refuses the catalog otherwise.
+- Its finding is never pre-selected, whatever the caller asks for. `Finding.dataLoss` carries the text to the app and the CLI.
+- The field is for loss that happens when the cleanup runs. A rule that moves items to the Trash does not set it, even when the item cannot be recreated (Xcode archives, JetBrains local history): the items can be put back until the Trash is emptied, and emptying it is the `system.trash` rule, which does set it.
+- Clean up list: a row with `dataLoss` carries a visible warning label.
+- Confirmation sheet: each such action shows its `dataLoss` text next to it. The destructive button stays disabled until a separate checkbox "I understand this cannot be undone" is ticked. The checkbox appears only when the plan contains such an action.
+- CLI `clean`: prints the text in the plan and needs `--accept-data-loss` in addition to `--yes`. `--yes` alone refuses a plan with such an action.
+
+The model and the validator are in place. The list label, the sheet and the CLI flag are built on `Finding.dataLoss` and are the contract for that work.
+
 ### Hard guarantees in the delete engine
 
 - Target's resolved real path must be inside the user's home and inside a root declared by the rule. Symlinks are never followed.
@@ -190,6 +203,8 @@ Detect kinds:
 - `orphan`: folders in `~/Library/{Application Support,Caches,Containers,Group Containers,Preferences,Logs,Saved Application State,HTTPStorages,WebKit}` named after a bundle id that matches no installed app (Spotlight `kMDItemCFBundleIdentifier` plus a scan of `/Applications` and `~/Applications`). Always Review tier, always Trash, never pre-selected. Skipped: `com.apple.*`, names that are not bundle ids, anything modified in the last 30 days, bundle ids of installed Homebrew formulae and running processes.
 
 Remove kinds: `delete` (permanent), `trash`, `command`.
+
+`dataLoss` is optional: one plain sentence that says what is gone for good when the rule runs, such as `"dataLoss": "Everything stored in the removed volumes is deleted for good, such as the data of local databases."`. When present it must not be empty, the tier must be `review` and `remove.fallback` must not be `delete`. Leave it out when the data comes back by a download or a rebuild, and when the rule removes by `trash`. See section 7.
 
 Paths are matched per component with `fnmatch` globs (`*`, `?`, `[...]`); a leading `.` is never matched by a wildcard and `**` is not supported. The catalog loader reads every `*.json` file in `Resources/rules/`, the file name must be `<id>.json`, and one invalid file fails the whole catalog.
 
@@ -332,6 +347,7 @@ Key interfaces, fixed before parallel work starts. The full declarations with th
 protocol Scanning        { func scan(_ root: URL, mode: ScanMode) -> AsyncStream<ScanEvent> }
 protocol RuleMatching    { func findings(in tree: SizeTree) async throws -> [Finding] }
 struct Finding           { let rule: Rule; let items: [Item]; let bytes: Int64; let lastUsed: Date?; let preselected: Bool }
+extension Finding        { var dataLoss: String? { get } }       // from the rule, nil when nothing is lost for good
 struct CleanPlan         { let actions: [CleanAction] }          // built from user selection
 protocol Cleaning        { func execute(_ plan: CleanPlan, dryRun: Bool) -> AsyncStream<ActionResult> }
 protocol HealthReporting { func report() async throws -> HealthReport }

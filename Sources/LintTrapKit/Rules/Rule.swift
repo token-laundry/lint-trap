@@ -128,6 +128,9 @@ public struct Rule: Sendable, Codable, Equatable, Identifiable {
     public var restore: String
     /// Findings smaller than this are not shown, for example `500MB`.
     public var minSize: String?
+    /// What is gone for good when this rule runs, in one plain sentence. Absent for rules that lose nothing.
+    /// A rule that sets it must be tier `review`, is never pre-selected and may not fall back to `delete`.
+    public var dataLoss: String?
 
     public init(
         id: String,
@@ -138,7 +141,8 @@ public struct Rule: Sendable, Codable, Equatable, Identifiable {
         remove: Removal,
         why: String,
         restore: String,
-        minSize: String? = nil
+        minSize: String? = nil,
+        dataLoss: String? = nil
     ) {
         self.id = id
         self.name = name
@@ -149,5 +153,6 @@ public struct Rule: Sendable, Codable, Equatable, Identifiable {
         self.why = why
         self.restore = restore
         self.minSize = minSize
+        self.dataLoss = dataLoss
     }
 }

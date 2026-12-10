@@ -12,5 +12,6 @@
   "remove": { "kind": "command", "command": ["docker", "volume", "prune", "--all", "--force"] },
   "why": "Volumes no container uses, named volumes included. Volumes often hold database data, so check what is in them first.",
   "restore": "Not automatic. A new container starts with an empty volume. Data in the removed volumes is gone.",
+  "dataLoss": "Everything stored in the removed volumes is deleted for good, such as the data of local databases.",
   "minSize": "1GB"
 }
