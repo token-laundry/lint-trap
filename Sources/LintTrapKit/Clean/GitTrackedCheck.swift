@@ -8,7 +8,7 @@ public protocol GitTrackedChecking: Sendable {
 }
 
 /// What an external tool returned.
-public struct CommandOutput: Sendable, Equatable {
+public struct GitCommandOutput: Sendable, Equatable {
     public let status: Int32
     public let stdout: Data
 
@@ -19,15 +19,15 @@ public struct CommandOutput: Sendable, Equatable {
 }
 
 /// Runs an executable with an argument array. Never a shell.
-public protocol CommandRunning: Sendable {
-    func run(_ executable: String, arguments: [String], environment: [String: String]) throws -> CommandOutput
+public protocol GitCommandRunning: Sendable {
+    func run(_ executable: String, arguments: [String], environment: [String: String]) throws -> GitCommandOutput
 }
 
 /// Runs the executable through `Process` with exactly the given environment.
-public struct ProcessCommandRunner: CommandRunning {
+public struct GitProcessRunner: GitCommandRunning {
     public init() {}
 
-    public func run(_ executable: String, arguments: [String], environment: [String: String]) throws -> CommandOutput {
+    public func run(_ executable: String, arguments: [String], environment: [String: String]) throws -> GitCommandOutput {
         let process = Process()
         let stdout = Pipe()
         process.executableURL = URL(fileURLWithPath: executable)
@@ -39,7 +39,7 @@ public struct ProcessCommandRunner: CommandRunning {
         try process.run()
         let data = stdout.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
-        return CommandOutput(status: process.terminationStatus, stdout: data)
+        return GitCommandOutput(status: process.terminationStatus, stdout: data)
     }
 }
 
@@ -69,10 +69,10 @@ public struct GitLsFilesCheck: GitTrackedChecking {
         "PATH": "/usr/bin:/bin",
     ]
 
-    let runner: any CommandRunning
+    let runner: any GitCommandRunning
     let executables: [String]
 
-    public init(runner: any CommandRunning = ProcessCommandRunner(), executables: [String] = GitLsFilesCheck.standardExecutables) {
+    public init(runner: any GitCommandRunning = GitProcessRunner(), executables: [String] = GitLsFilesCheck.standardExecutables) {
         self.runner = runner
         self.executables = executables
     }

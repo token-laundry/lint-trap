@@ -25,20 +25,20 @@ final class FakeGit: GitTrackedChecking, @unchecked Sendable {
 }
 
 /// Records the command it was asked to run and returns a fixed output.
-final class FakeRunner: CommandRunning, @unchecked Sendable {
+final class FakeRunner: GitCommandRunning, @unchecked Sendable {
     private let lock = NSLock()
-    private let output: CommandOutput
+    private let output: GitCommandOutput
     private var recorded: [[String]] = []
     private var recordedEnvironment: [String: String] = [:]
 
     init(status: Int32 = 0, stdout: String = "") {
-        self.output = CommandOutput(status: status, stdout: Data(stdout.utf8))
+        self.output = GitCommandOutput(status: status, stdout: Data(stdout.utf8))
     }
 
     var calls: [[String]] { lock.withLock { recorded } }
     var environment: [String: String] { lock.withLock { recordedEnvironment } }
 
-    func run(_ executable: String, arguments: [String], environment: [String: String]) throws -> CommandOutput {
+    func run(_ executable: String, arguments: [String], environment: [String: String]) throws -> GitCommandOutput {
         lock.withLock {
             recorded.append([executable] + arguments)
             recordedEnvironment = environment

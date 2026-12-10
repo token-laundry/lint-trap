@@ -43,9 +43,9 @@ import Testing
     }
 
     @Test func processRunnerPassesArgumentsWithoutAShell() throws {
-        let runner = ProcessCommandRunner()
+        let runner = GitProcessRunner()
         let output = try runner.run("/bin/echo", arguments: ["a b", "$HOME", ";", "*"], environment: [:])
-        #expect(output == CommandOutput(status: 0, stdout: Data("a b $HOME ; *\n".utf8)))
+        #expect(output == GitCommandOutput(status: 0, stdout: Data("a b $HOME ; *\n".utf8)))
         #expect(throws: (any Error).self) {
             try runner.run("/nonexistent/tool", arguments: [], environment: [:])
         }
@@ -60,7 +60,7 @@ import Testing
         try f.file(repository + "/src/main.txt")
         try f.file(repository + "/node_modules/dep/index.txt")
         try f.file(repository + "/odd [name]*/file.txt")
-        let runner = ProcessCommandRunner()
+        let runner = GitProcessRunner()
         let environment = GitLsFilesCheck.environment
         #expect(try runner.run(git, arguments: ["-C", repository, "init", "-q"], environment: environment).status == 0)
         #expect(try runner.run(git, arguments: ["-C", repository, "add", "src"], environment: environment).status == 0)
