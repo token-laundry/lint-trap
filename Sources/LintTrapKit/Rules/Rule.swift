@@ -1,0 +1,143 @@
+import Foundation
+
+/// How much thought a cleanup needs. See the safety model in docs/design.md.
+public enum Tier: String, Sendable, Codable, CaseIterable {
+    /// Regenerates by itself and holds no user state.
+    case safe
+    /// Comes back at a cost: a download, a rebuild, a pull.
+    case review
+    /// User data. Shown in the explorer, never recommended.
+    case manual
+}
+
+/// The catalog section a rule belongs to.
+public enum RuleCategory: String, Sendable, Codable, CaseIterable {
+    case ai
+    case containers
+    case languages
+    case appleDev = "apple-dev"
+    case packageManagers = "package-managers"
+    case apps
+    case browsers
+    case design
+    case cloud
+    case system
+    case leftovers
+}
+
+/// How a rule finds what it covers.
+public enum DetectKind: String, Sendable, Codable, CaseIterable {
+    /// Fixed paths and globs under the home directory.
+    case paths
+    /// Rebuildable project directories found during a full scan.
+    case artifact
+    /// Files in the Downloads folder by extension and age.
+    case downloads
+    /// Size reported by an external tool.
+    case command
+    /// Data of apps that are no longer installed.
+    case orphan
+}
+
+/// The `detect` part of a rule. Which fields apply depends on `kind`.
+public struct Detect: Sendable, Codable, Equatable {
+    public var kind: DetectKind
+    /// `paths`: locations starting with `~/`, globs allowed.
+    public var paths: [String]?
+    /// `artifact`: directory names to look for, such as `node_modules`.
+    public var names: [String]?
+    /// `artifact`: files that must exist next to the directory, such as `package.json`.
+    public var markers: [String]?
+    /// `artifact`: days without a change in the project before it counts as stale.
+    public var staleDays: Int?
+    /// `downloads`: file extensions without the dot.
+    public var extensions: [String]?
+    /// `downloads`: minimum age in days.
+    public var minAgeDays: Int?
+    /// `command`: executable and arguments that report a size.
+    public var command: [String]?
+
+    public init(
+        kind: DetectKind,
+        paths: [String]? = nil,
+        names: [String]? = nil,
+        markers: [String]? = nil,
+        staleDays: Int? = nil,
+        extensions: [String]? = nil,
+        minAgeDays: Int? = nil,
+        command: [String]? = nil
+    ) {
+        self.kind = kind
+        self.paths = paths
+        self.names = names
+        self.markers = markers
+        self.staleDays = staleDays
+        self.extensions = extensions
+        self.minAgeDays = minAgeDays
+        self.command = command
+    }
+}
+
+/// How something is removed.
+public enum RemovalMethod: String, Sendable, Codable, CaseIterable {
+    /// Removed permanently.
+    case delete
+    /// Moved to the Trash. Space is freed when the Trash is emptied.
+    case trash
+    /// The owning tool's own cleanup command.
+    case command
+}
+
+/// The `remove` part of a rule.
+public struct Removal: Sendable, Codable, Equatable {
+    public var kind: RemovalMethod
+    /// Executable and arguments, when `kind` is `command`.
+    public var command: [String]?
+    /// What to do when the command's tool is not installed. Never `command`.
+    public var fallback: RemovalMethod?
+
+    public init(kind: RemovalMethod, command: [String]? = nil, fallback: RemovalMethod? = nil) {
+        self.kind = kind
+        self.command = command
+        self.fallback = fallback
+    }
+}
+
+/// One entry of the rule catalog: what it covers, why it is safe, how it comes back, how it is removed.
+public struct Rule: Sendable, Codable, Equatable, Identifiable {
+    /// Stable id such as `go.build-cache`. Used in history, the action log and `ignore.json`.
+    public var id: String
+    public var name: String
+    public var category: RuleCategory
+    public var tier: Tier
+    public var detect: Detect
+    public var remove: Removal
+    /// Why removing this is acceptable, in plain language.
+    public var why: String
+    /// How the data comes back and what that costs.
+    public var restore: String
+    /// Findings smaller than this are not shown, for example `500MB`.
+    public var minSize: String?
+
+    public init(
+        id: String,
+        name: String,
+        category: RuleCategory,
+        tier: Tier,
+        detect: Detect,
+        remove: Removal,
+        why: String,
+        restore: String,
+        minSize: String? = nil
+    ) {
+        self.id = id
+        self.name = name
+        self.category = category
+        self.tier = tier
+        self.detect = detect
+        self.remove = remove
+        self.why = why
+        self.restore = restore
+        self.minSize = minSize
+    }
+}

@@ -19,6 +19,16 @@ Status: design accepted, implementation not started. There is nothing to install
 - Use the network, apart from an optional version check.
 - Clean on a schedule, "optimize" memory, or show alarming counters.
 
+## Build from source
+
+Needs Xcode 16 or newer and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
+
+```bash
+make test     # build and run the tests
+make app      # build build/LintTrap.app
+make install  # copy the app to /Applications and linttrap to ~/.local/bin
+```
+
 ## Docs
 
 - [Design](docs/design.md)
