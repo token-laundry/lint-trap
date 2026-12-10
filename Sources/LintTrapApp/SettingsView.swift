@@ -4,6 +4,8 @@ import SwiftUI
 /// The Settings window. Every change is saved to `settings.json` right away by the app model.
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
+    @Environment(OnboardingModel.self) private var onboarding
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         @Bindable var model = model
@@ -26,6 +28,15 @@ struct SettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+            Section {
+                Button("Show onboarding again") {
+                    openWindow(id: "main")
+                    onboarding.present()
+                }
+                Text("What Lint Trap does, Full Disk Access, and the first scan.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
             if let error = model.settingsError {
                 Section {
                     Label(error, systemImage: "exclamationmark.triangle")
@@ -42,4 +53,5 @@ struct SettingsView: View {
 #Preview {
     SettingsView()
         .environment(AppModel.preview())
+        .environment(OnboardingModel(arguments: []))
 }

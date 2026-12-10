@@ -4,9 +4,11 @@ import SwiftUI
 /// The main window: sidebar with the four sections and the selected screen.
 struct MainWindow: View {
     @Environment(AppModel.self) private var model
+    @Environment(OnboardingModel.self) private var onboarding
 
     var body: some View {
         @Bindable var model = model
+        @Bindable var onboarding = onboarding
         NavigationSplitView {
             List(SidebarItem.allCases, selection: $model.selection) { item in
                 Label(item.title, systemImage: item.systemImage)
@@ -24,6 +26,12 @@ struct MainWindow: View {
             }
         }
         .task { await model.start() }
+        .onAppear { onboarding.presentOnLaunchIfNeeded(settings: model.settings) }
+        .sheet(isPresented: $onboarding.isPresented, onDismiss: { model.settings.onboardingShown = true }) {
+            OnboardingView()
+                .environment(model)
+                .environment(onboarding)
+        }
     }
 
     @ViewBuilder
@@ -77,5 +85,6 @@ struct SidebarCommands: Commands {
 #Preview {
     MainWindow()
         .environment(AppModel.preview())
+        .environment(OnboardingModel(arguments: []))
         .frame(width: 800, height: 500)
 }
