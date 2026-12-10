@@ -171,10 +171,10 @@ Every item shows: size, last used, why it is in this tier, how it comes back, ex
 {
   "id": "go.build-cache",
   "name": "Go build cache",
-  "category": "dev",
+  "category": "languages",
   "tier": "safe",
-  "detect": { "paths": ["~/Library/Caches/go-build"] },
-  "remove": { "command": ["go", "clean", "-cache"], "fallback": "delete" },
+  "detect": { "kind": "paths", "paths": ["~/Library/Caches/go-build"] },
+  "remove": { "kind": "command", "command": ["go", "clean", "-cache"], "fallback": "delete" },
   "why": "Compiled package cache. Go rebuilds it on the next build.",
   "restore": "Automatic. First build after cleanup is slower.",
   "minSize": "500MB"
@@ -321,14 +321,16 @@ lint-trap/
   .github/workflows/          # test, release
 ```
 
-Key interfaces, fixed before parallel work starts:
+Key interfaces, fixed before parallel work starts. The full declarations with their supporting types are in `Sources/LintTrapKit`:
 
 ```swift
-protocol Scanning   { func scan(_ root: URL, mode: ScanMode) -> AsyncStream<ScanEvent> }
-struct Finding      { let rule: Rule; let items: [Item]; let bytes: Int64; let lastUsed: Date? }
-struct CleanPlan    { let actions: [CleanAction] }          // built from user selection
-protocol Cleaning   { func execute(_ plan: CleanPlan) -> AsyncStream<ActionResult> }
-struct HealthReport { let state: HealthState; let free, total, purgeable: Int64; let forecastDays: Int? }
+protocol Scanning        { func scan(_ root: URL, mode: ScanMode) -> AsyncStream<ScanEvent> }
+protocol RuleMatching    { func findings(in tree: SizeTree) async throws -> [Finding] }
+struct Finding           { let rule: Rule; let items: [Item]; let bytes: Int64; let lastUsed: Date?; let preselected: Bool }
+struct CleanPlan         { let actions: [CleanAction] }          // built from user selection
+protocol Cleaning        { func execute(_ plan: CleanPlan, dryRun: Bool) -> AsyncStream<ActionResult> }
+protocol HealthReporting { func report() async throws -> HealthReport }
+struct HealthReport      { let state: HealthState; let free, total, purgeable: Int64; let forecastDays: Int?; let smart: SmartStatus }
 ```
 
 ## 13. Testing
