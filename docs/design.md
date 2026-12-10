@@ -213,9 +213,10 @@ Paths marked from memory (Claude VM bundles, aerial videos subfolder) must be ve
 
 - `getattrlistbulk` per directory, one syscall per batch of entries, requesting name, type, allocated size, inode, link count, flags, mtime. Fallback to `readdir` + `lstat` on filesystems that do not support it.
 - Parallel directory walk with a bounded `TaskGroup` (cores x 2).
-- Sizes are allocated bytes, not logical. Hard links counted once by inode. Mount points are not crossed. Known duplicate-entry bug in `getattrlistbulk` on macOS 15 is guarded by inode de-duplication per directory.
+- Sizes are allocated bytes, not logical. Hard links counted once by inode. Mount points are not crossed. Known duplicate-entry bug in `getattrlistbulk` on macOS 15 is guarded by de-duplication per directory on inode plus name, so two hard links in one directory both stay listed.
+- Symlinks are never followed. Dataless (cloud placeholder) files and directories are sized from metadata and never opened or listed, since listing one can trigger a download.
 - APFS clones are flagged as "may free less than shown".
-- Output is an in-memory tree pruned to directories over 1 MB plus rule matches. Target: home directory with 2M files in under 30 s cold, under 10 s warm.
+- Output is an in-memory tree pruned to directories and files of 1 MB and more plus paths the caller asks to keep (rule matches). Smaller items still count toward their parent. Target: home directory with 2M files in under 30 s cold, under 10 s warm.
 - Two modes: **quick** (only rule paths, runs daily in the background for history) and **full** (whole home, on demand, feeds the explorer and artifact rules).
 
 ## 10. UI
