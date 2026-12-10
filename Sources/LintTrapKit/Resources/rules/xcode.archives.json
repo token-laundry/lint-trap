@@ -1,0 +1,11 @@
+{
+  "id": "xcode.archives",
+  "name": "Xcode archives",
+  "category": "apple-dev",
+  "tier": "review",
+  "detect": { "kind": "paths", "paths": ["~/Library/Developer/Xcode/Archives/*"] },
+  "remove": { "kind": "trash" },
+  "why": "Builds made with Product > Archive, one folder per day. Each holds the app and its debug symbols, which are needed to read crash reports from that release. Keep archives of releases people still use.",
+  "restore": "Not automatic. An archive can be made again from the same source, but its debug symbols will not match the build that shipped. Items stay in the Trash until it is emptied.",
+  "minSize": "1GB"
+}

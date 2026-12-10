@@ -1,0 +1,11 @@
+{
+  "id": "pnpm.store",
+  "name": "pnpm package store",
+  "category": "languages",
+  "tier": "safe",
+  "detect": { "kind": "paths", "paths": ["~/Library/pnpm/store"] },
+  "remove": { "kind": "command", "command": ["pnpm", "store", "prune"] },
+  "why": "The shared store pnpm installs packages from. Pruning removes only packages no project on this Mac uses, so projects keep working. Packages still in use stay, so the space freed can be less than the size shown.",
+  "restore": "Automatic. pnpm downloads a removed package again the next time a project needs it.",
+  "minSize": "1GB"
+}

@@ -1,0 +1,11 @@
+{
+  "id": "go.module-cache",
+  "name": "Go module cache",
+  "category": "languages",
+  "tier": "review",
+  "detect": { "kind": "paths", "paths": ["~/go/pkg/mod"] },
+  "remove": { "kind": "command", "command": ["go", "clean", "-modcache"] },
+  "why": "Source of every module version Go downloaded. Builds need those modules, so they are downloaded again, and offline builds fail until they are.",
+  "restore": "Automatic with a network connection. The next build or go mod download fetches the modules again.",
+  "minSize": "1GB"
+}
