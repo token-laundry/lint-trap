@@ -1,0 +1,11 @@
+{
+  "id": "uv.cache",
+  "name": "uv cache",
+  "category": "languages",
+  "tier": "safe",
+  "detect": { "kind": "paths", "paths": ["~/.cache/uv"] },
+  "remove": { "kind": "command", "command": ["uv", "cache", "clean"] },
+  "why": "Packages, built wheels and temporary tool environments uv keeps to install faster. Only uv's own command clears it, because uv may be using the folder.",
+  "restore": "Automatic. uv downloads and builds packages again when a project or tool needs them.",
+  "minSize": "1GB"
+}

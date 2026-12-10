@@ -1,0 +1,11 @@
+{
+  "id": "golangci-lint.cache",
+  "name": "golangci-lint cache",
+  "category": "languages",
+  "tier": "safe",
+  "detect": { "kind": "paths", "paths": ["~/Library/Caches/golangci-lint"] },
+  "remove": { "kind": "command", "command": ["golangci-lint", "cache", "clean"], "fallback": "delete" },
+  "why": "Analysis results golangci-lint keeps to lint faster. It holds no settings.",
+  "restore": "Automatic. The next lint run is slower while the cache fills again.",
+  "minSize": "200MB"
+}

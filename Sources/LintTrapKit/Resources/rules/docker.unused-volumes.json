@@ -1,0 +1,16 @@
+{
+  "id": "docker.unused-volumes",
+  "name": "Docker unused volumes",
+  "category": "containers",
+  "tier": "review",
+  "detect": {
+    "kind": "command",
+    "command": ["docker", "system", "df", "--format", "json"],
+    "sizeField": "Reclaimable",
+    "filter": { "Type": "Local Volumes" }
+  },
+  "remove": { "kind": "command", "command": ["docker", "volume", "prune", "--all", "--force"] },
+  "why": "Volumes no container uses, named volumes included. Volumes often hold database data, so check what is in them first.",
+  "restore": "Not automatic. A new container starts with an empty volume. Data in the removed volumes is gone.",
+  "minSize": "1GB"
+}

@@ -108,7 +108,7 @@ import Testing
 
     @Test func processRunnerRunsWithoutAShell() async throws {
         let runner = ProcessCommandRunner()
-        let output = try await runner.run(["echo", "12MB", "$HOME", "; true"])
+        let output = try await runner.runInBackground(Command(.tool("echo"), arguments: ["12MB", "$HOME", "; true"]))
         #expect(output.exitCode == 0)
         #expect(output.stdout == "12MB $HOME ; true\n")
     }
@@ -116,10 +116,10 @@ import Testing
     @Test func processRunnerReportsMissingTools() async {
         let runner = ProcessCommandRunner()
         await #expect(throws: CommandRunnerError.toolNotFound("lint-trap-no-such-tool")) {
-            try await runner.run(["lint-trap-no-such-tool"])
+            try await runner.runInBackground(Command(.tool("lint-trap-no-such-tool")))
         }
         await #expect(throws: CommandRunnerError.toolNotFound("/bin/echo")) {
-            try await runner.run(["/bin/echo", "hi"])
+            try await runner.runInBackground(Command(.tool("/bin/echo"), arguments: ["hi"]))
         }
     }
 
@@ -129,8 +129,11 @@ import Testing
         #expect(ProcessCommandRunner().executable(for: "echo") != nil)
     }
 
-    @Test func processRunnerReportsExitCodes() async throws {
-        let output = try await ProcessCommandRunner().run(["false"])
+    @Test func processRunnerReportsExitCodesAndTimeouts() async throws {
+        let output = try await ProcessCommandRunner().runInBackground(Command(.tool("false")))
         #expect(output.exitCode != 0)
+        await #expect(throws: CommandRunnerError.timedOut) {
+            try await ProcessCommandRunner().runInBackground(Command(.path("/bin/sleep"), arguments: ["5"], timeout: 0.2))
+        }
     }
 }

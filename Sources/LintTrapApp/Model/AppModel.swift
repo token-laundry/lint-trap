@@ -32,6 +32,8 @@ final class AppModel {
     // MARK: Navigation
 
     var selection: SidebarItem = .overview
+    /// Tier the Clean up screen shows first when it opens. Set by the Overview cards, nil shows all.
+    var cleanUpTierFilter: Tier?
 
     // MARK: Scan and findings
 

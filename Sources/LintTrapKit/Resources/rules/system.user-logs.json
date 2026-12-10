@@ -1,0 +1,11 @@
+{
+  "id": "system.user-logs",
+  "name": "User logs and crash reports",
+  "category": "system",
+  "tier": "safe",
+  "detect": { "kind": "paths", "paths": ["~/Library/Logs/*"] },
+  "remove": { "kind": "delete" },
+  "why": "Log files and crash reports that apps and macOS write for troubleshooting. Nothing reads them to run.",
+  "restore": "Automatic. Apps start new logs as they run.",
+  "minSize": "100MB"
+}

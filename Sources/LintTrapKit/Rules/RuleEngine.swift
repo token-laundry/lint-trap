@@ -46,6 +46,9 @@ public struct RuleEngine: RuleMatching {
     public let sizer: any PathSizing
     public let runner: any CommandRunning
 
+    /// Seconds a detect command may run before it is stopped.
+    public static let commandTimeout: TimeInterval = 60
+
     public init(
         catalog: RuleCatalog,
         ignore: IgnoreList = .empty,
@@ -151,7 +154,8 @@ public struct RuleEngine: RuleMatching {
         }
         let output: CommandOutput
         do {
-            output = try await runner.run(command)
+            output = try await runner.runInBackground(
+                Command(.tool(tool), arguments: Array(command.dropFirst()), timeout: Self.commandTimeout))
         } catch CommandRunnerError.toolNotFound {
             return .unavailable(.toolMissing(tool))
         } catch CommandRunnerError.launchFailed(let reason) {

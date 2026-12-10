@@ -1,0 +1,11 @@
+{
+  "id": "zoom.cache",
+  "name": "Zoom cache",
+  "category": "apps",
+  "tier": "safe",
+  "detect": { "kind": "paths", "paths": ["~/Library/Caches/us.zoom.xos"] },
+  "remove": { "kind": "delete" },
+  "why": "Cache folder of the Zoom app. Recordings, chat history and settings are stored elsewhere.",
+  "restore": "Automatic. Zoom fills it again as it runs.",
+  "minSize": "100MB"
+}

@@ -138,25 +138,3 @@ struct EmptySizer: PathSizing {
     func item(at url: URL) async -> Item? { nil }
     func childNames(of directory: URL) async -> [String] { [] }
 }
-
-/// A command runner that answers from a table and records nothing.
-struct FakeRunner: CommandRunning {
-    enum Answer: Sendable {
-        case output(CommandOutput)
-        case error(CommandRunnerError)
-    }
-
-    let answers: [[String]: Answer]
-
-    init(_ answers: [[String]: Answer]) {
-        self.answers = answers
-    }
-
-    func run(_ arguments: [String]) async throws -> CommandOutput {
-        switch answers[arguments] {
-        case .output(let output): return output
-        case .error(let error): throw error
-        case nil: throw CommandRunnerError.toolNotFound(arguments.first ?? "")
-        }
-    }
-}

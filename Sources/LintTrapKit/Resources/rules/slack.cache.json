@@ -1,0 +1,18 @@
+{
+  "id": "slack.cache",
+  "name": "Slack cache",
+  "category": "apps",
+  "tier": "safe",
+  "detect": {
+    "kind": "paths",
+    "paths": [
+      "~/Library/Application Support/Slack/Cache",
+      "~/Library/Application Support/Slack/Code Cache",
+      "~/Library/Application Support/Slack/GPUCache"
+    ]
+  },
+  "remove": { "kind": "delete" },
+  "why": "Web, script and GPU caches of the Slack desktop app. Sign-in and settings are stored elsewhere.",
+  "restore": "Automatic. Slack fetches images and files again as you open them.",
+  "minSize": "200MB"
+}

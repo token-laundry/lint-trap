@@ -5,17 +5,14 @@ import Testing
 
 private let GB = HealthThresholds.gigabyte
 
-/// Replays recorded output keyed by executable path and arguments.
-private struct HealthFakeRunner: HealthCommandRunning {
-    var responses: [String: HealthCommandOutput]
-
-    func run(_ executable: URL, arguments: [String]) async throws -> HealthCommandOutput {
-        let key = ([executable.path] + arguments).joined(separator: " ")
-        guard let output = responses[key] else {
-            return HealthCommandOutput(status: 1, stdout: Data(), stderr: Data("unexpected: \(key)".utf8))
-        }
-        return output
-    }
+/// Replays recorded output keyed by command line. Anything else exits with status 1.
+private func healthRunner(_ responses: [String: CommandOutput]) -> FakeRunner {
+    FakeRunner(
+        Dictionary(uniqueKeysWithValues: responses.map { key, output in
+            (key.split(separator: " ").map(String.init), FakeRunner.Answer.output(output))
+        }),
+        otherwise: .output(CommandOutput(exitCode: 1, stdout: ""))
+    )
 }
 
 private struct FixedCapacity: VolumeCapacityReading {
@@ -23,8 +20,8 @@ private struct FixedCapacity: VolumeCapacityReading {
     func capacity(of volume: URL) throws -> VolumeCapacity { value }
 }
 
-private func ok(_ text: String) -> HealthCommandOutput {
-    HealthCommandOutput(status: 0, stdout: Data(text.utf8))
+private func ok(_ text: String) -> CommandOutput {
+    CommandOutput(exitCode: 0, stdout: text)
 }
 
 private func tempDirectory() throws -> URL {
@@ -192,14 +189,14 @@ private func samples(free: [Int64], rules: [[String: Int64]]? = nil) -> [History
     }
 
     @Test func readerRunsDiskutilWithArgumentArray() async {
-        let runner = HealthFakeRunner(responses: [
+        let runner = healthRunner([
             "/usr/sbin/diskutil info -plist /": ok(HealthFixtures.diskutilInfoBootVolume)
         ])
         #expect(await SmartStatusReader(runner: runner).status(for: "/") == .verified)
     }
 
     @Test func readerFallsBackToPhysicalStore() async {
-        let runner = HealthFakeRunner(responses: [
+        let runner = healthRunner([
             "/usr/sbin/diskutil info -plist /": ok(HealthFixtures.diskutilInfoVolumeWithoutSmart),
             "/usr/sbin/diskutil info -plist disk0s2": ok(HealthFixtures.diskutilInfoFailing),
         ])
@@ -207,7 +204,7 @@ private func samples(free: [Int64], rules: [[String: Int64]]? = nil) -> [History
     }
 
     @Test func readerReportsUnsupportedWhenDiskutilFails() async {
-        #expect(await SmartStatusReader(runner: HealthFakeRunner(responses: [:])).status(for: "/") == .unsupported)
+        #expect(await SmartStatusReader(runner: healthRunner([:])).status(for: "/") == .unsupported)
     }
 
     @Test(arguments: [
@@ -220,7 +217,7 @@ private func samples(free: [Int64], rules: [[String: Int64]]? = nil) -> [History
     }
 
     @Test func snapshotNames() async {
-        let runner = HealthFakeRunner(responses: [
+        let runner = healthRunner([
             "/usr/bin/tmutil listlocalsnapshots /": ok(HealthFixtures.tmutilThreeSnapshots)
         ])
         let names = await LocalSnapshots.list(volume: "/", runner: runner)
@@ -229,11 +226,11 @@ private func samples(free: [Int64], rules: [[String: Int64]]? = nil) -> [History
     }
 
     @Test func processRunnerUsesArgumentArray() async throws {
-        let output = try await HealthProcessRunner().run(
-            URL(fileURLWithPath: "/bin/echo"), arguments: ["a b", "$HOME"]
+        let output = try await ProcessCommandRunner().runInBackground(
+            Command(.path("/bin/echo"), arguments: ["a b", "$HOME"])
         )
-        #expect(output.status == 0)
-        #expect(output.stdoutText == "a b $HOME\n")
+        #expect(output.exitCode == 0)
+        #expect(output.stdout == "a b $HOME\n")
     }
 }
 
@@ -300,7 +297,7 @@ private func samples(free: [Int64], rules: [[String: Int64]]? = nil) -> [History
             capacityReader: FixedCapacity(
                 value: VolumeCapacity(total: 500 * GB, available: available, availableForImportantUsage: available + 5 * GB)
             ),
-            runner: HealthFakeRunner(responses: [
+            runner: healthRunner([
                 "/usr/sbin/diskutil info -plist /": ok(HealthFixtures.diskutilInfoBootVolume),
                 "/usr/bin/tmutil listlocalsnapshots /": ok(HealthFixtures.tmutilThreeSnapshots),
             ]),

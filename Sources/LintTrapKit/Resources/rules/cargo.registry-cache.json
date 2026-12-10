@@ -1,0 +1,11 @@
+{
+  "id": "cargo.registry-cache",
+  "name": "Cargo registry cache",
+  "category": "languages",
+  "tier": "safe",
+  "detect": { "kind": "paths", "paths": ["~/.cargo/registry/cache", "~/.cargo/registry/src"] },
+  "remove": { "kind": "delete" },
+  "why": "Downloaded crate archives and the sources unpacked from them. Installed binaries, the registry index and your projects are not touched.",
+  "restore": "Automatic. The next build downloads and unpacks the crates it needs, which needs a network connection.",
+  "minSize": "500MB"
+}

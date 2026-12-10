@@ -1,0 +1,11 @@
+{
+  "id": "colima.download-cache",
+  "name": "Colima download cache",
+  "category": "containers",
+  "tier": "review",
+  "detect": { "kind": "paths", "paths": ["~/Library/Caches/colima"] },
+  "remove": { "kind": "command", "command": ["colima", "prune", "--force"], "fallback": "trash" },
+  "why": "Assets Colima downloaded to create its VMs. Existing VMs keep their own disks.",
+  "restore": "Downloaded again the next time Colima needs them, for example when a new profile starts.",
+  "minSize": "200MB"
+}

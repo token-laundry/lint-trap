@@ -1,0 +1,11 @@
+{
+  "id": "system.trash",
+  "name": "Trash",
+  "category": "system",
+  "tier": "review",
+  "detect": { "kind": "paths", "paths": ["~/.Trash/*"] },
+  "remove": { "kind": "delete" },
+  "why": "Files you already moved to the Trash on the startup disk.",
+  "restore": "Not possible. Emptying the Trash removes these files for good.",
+  "minSize": "100MB"
+}

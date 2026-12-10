@@ -1,0 +1,11 @@
+{
+  "id": "chrome.cache",
+  "name": "Chrome cache",
+  "category": "browsers",
+  "tier": "safe",
+  "detect": { "kind": "paths", "paths": ["~/Library/Caches/Google/Chrome"] },
+  "remove": { "kind": "delete" },
+  "why": "Chrome's cache directory, kept apart from the profiles. Cookies, history, sessions, extensions and passwords live in the profile and are not touched.",
+  "restore": "Automatic. Pages load from the network until the cache fills again.",
+  "minSize": "200MB"
+}

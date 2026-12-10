@@ -1,0 +1,11 @@
+{
+  "id": "swiftpm.cache",
+  "name": "Swift Package Manager cache",
+  "category": "languages",
+  "tier": "safe",
+  "detect": { "kind": "paths", "paths": ["~/Library/Caches/org.swift.swiftpm"] },
+  "remove": { "kind": "delete" },
+  "why": "Shared copies of package repositories, manifests and binary artifacts SwiftPM downloaded. Settings and package fingerprints live in another folder and stay.",
+  "restore": "Automatic. The next resolve or build downloads the packages again.",
+  "minSize": "500MB"
+}

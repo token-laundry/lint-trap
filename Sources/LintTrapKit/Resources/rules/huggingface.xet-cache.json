@@ -1,0 +1,11 @@
+{
+  "id": "huggingface.xet-cache",
+  "name": "Hugging Face Xet cache",
+  "category": "ai",
+  "tier": "safe",
+  "detect": { "kind": "paths", "paths": ["~/.cache/huggingface/xet"] },
+  "remove": { "kind": "delete" },
+  "why": "Shard cache and upload staging data of the Xet storage backend. Downloaded models live in the hub cache, not here.",
+  "restore": "Automatic. The next upload or download rebuilds what it needs. The first upload afterwards can take longer.",
+  "minSize": "500MB"
+}
