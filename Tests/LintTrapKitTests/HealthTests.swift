@@ -6,7 +6,7 @@ import Testing
 private let GB = HealthThresholds.gigabyte
 
 /// Replays recorded output keyed by executable path and arguments.
-private struct FakeRunner: HealthCommandRunning {
+private struct HealthFakeRunner: HealthCommandRunning {
     var responses: [String: HealthCommandOutput]
 
     func run(_ executable: URL, arguments: [String]) async throws -> HealthCommandOutput {
@@ -192,14 +192,14 @@ private func samples(free: [Int64], rules: [[String: Int64]]? = nil) -> [History
     }
 
     @Test func readerRunsDiskutilWithArgumentArray() async {
-        let runner = FakeRunner(responses: [
+        let runner = HealthFakeRunner(responses: [
             "/usr/sbin/diskutil info -plist /": ok(HealthFixtures.diskutilInfoBootVolume)
         ])
         #expect(await SmartStatusReader(runner: runner).status(for: "/") == .verified)
     }
 
     @Test func readerFallsBackToPhysicalStore() async {
-        let runner = FakeRunner(responses: [
+        let runner = HealthFakeRunner(responses: [
             "/usr/sbin/diskutil info -plist /": ok(HealthFixtures.diskutilInfoVolumeWithoutSmart),
             "/usr/sbin/diskutil info -plist disk0s2": ok(HealthFixtures.diskutilInfoFailing),
         ])
@@ -207,7 +207,7 @@ private func samples(free: [Int64], rules: [[String: Int64]]? = nil) -> [History
     }
 
     @Test func readerReportsUnsupportedWhenDiskutilFails() async {
-        #expect(await SmartStatusReader(runner: FakeRunner(responses: [:])).status(for: "/") == .unsupported)
+        #expect(await SmartStatusReader(runner: HealthFakeRunner(responses: [:])).status(for: "/") == .unsupported)
     }
 
     @Test(arguments: [
@@ -220,7 +220,7 @@ private func samples(free: [Int64], rules: [[String: Int64]]? = nil) -> [History
     }
 
     @Test func snapshotNames() async {
-        let runner = FakeRunner(responses: [
+        let runner = HealthFakeRunner(responses: [
             "/usr/bin/tmutil listlocalsnapshots /": ok(HealthFixtures.tmutilThreeSnapshots)
         ])
         let names = await LocalSnapshots.list(volume: "/", runner: runner)
@@ -300,7 +300,7 @@ private func samples(free: [Int64], rules: [[String: Int64]]? = nil) -> [History
             capacityReader: FixedCapacity(
                 value: VolumeCapacity(total: 500 * GB, available: available, availableForImportantUsage: available + 5 * GB)
             ),
-            runner: FakeRunner(responses: [
+            runner: HealthFakeRunner(responses: [
                 "/usr/sbin/diskutil info -plist /": ok(HealthFixtures.diskutilInfoBootVolume),
                 "/usr/bin/tmutil listlocalsnapshots /": ok(HealthFixtures.tmutilThreeSnapshots),
             ]),
