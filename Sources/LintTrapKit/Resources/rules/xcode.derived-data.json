@@ -1,0 +1,11 @@
+{
+  "id": "xcode.derived-data",
+  "name": "Xcode DerivedData",
+  "category": "apple-dev",
+  "tier": "safe",
+  "detect": { "kind": "paths", "paths": ["~/Library/Developer/Xcode/DerivedData"] },
+  "remove": { "kind": "delete" },
+  "why": "Build products, intermediate files, indexes and logs Xcode creates from your source files. Quit Xcode first.",
+  "restore": "Automatic. The next build in Xcode starts from scratch and indexing runs again.",
+  "minSize": "1GB"
+}

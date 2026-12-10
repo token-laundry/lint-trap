@@ -1,0 +1,14 @@
+{
+  "id": "pip.cache",
+  "name": "pip download cache",
+  "category": "languages",
+  "tier": "safe",
+  "detect": {
+    "kind": "paths",
+    "paths": ["~/Library/Caches/pip/http", "~/Library/Caches/pip/http-v2", "~/Library/Caches/pip/wheels"]
+  },
+  "remove": { "kind": "command", "command": ["python3", "-m", "pip", "cache", "purge"], "fallback": "delete" },
+  "why": "Downloads and built wheels pip keeps to install packages faster. Installed packages and virtual environments do not use them.",
+  "restore": "Automatic. pip downloads or builds a package again the next time it is installed.",
+  "minSize": "200MB"
+}

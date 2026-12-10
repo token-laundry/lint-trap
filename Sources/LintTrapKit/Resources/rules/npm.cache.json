@@ -1,0 +1,11 @@
+{
+  "id": "npm.cache",
+  "name": "npm package cache",
+  "category": "languages",
+  "tier": "safe",
+  "detect": { "kind": "paths", "paths": ["~/.npm/_cacache"] },
+  "remove": { "kind": "command", "command": ["npm", "cache", "clean", "--force"], "fallback": "delete" },
+  "why": "Copies of packages npm downloaded before. Installed projects do not need them. The npm logs and npx data next to it are left alone.",
+  "restore": "Automatic. npm downloads packages again the next time a project installs them.",
+  "minSize": "500MB"
+}
