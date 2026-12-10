@@ -1,0 +1,11 @@
+{
+  "id": "go.build-cache",
+  "name": "Go build cache",
+  "category": "languages",
+  "tier": "safe",
+  "detect": { "kind": "paths", "paths": ["~/Library/Caches/go-build"] },
+  "remove": { "kind": "command", "command": ["go", "clean", "-cache"], "fallback": "delete" },
+  "why": "Compiled package cache. Go rebuilds it on the next build.",
+  "restore": "Automatic. First build after cleanup is slower.",
+  "minSize": "500MB"
+}

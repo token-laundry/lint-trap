@@ -186,10 +186,14 @@ Detect kinds:
 - `paths`: fixed paths and globs under home.
 - `artifact`: directory names found during the full scan (`node_modules`, `target`, `.venv`, `.terraform`, `DerivedData`, `.build`, `dist`) with a marker file in the parent (`package.json`, `Cargo.toml`, ...). Stale when the project has no file change in 30 days. Fresh ones are listed but unselected.
 - `downloads`: files in `~/Downloads` matching extensions and age (`.dmg`, `.pkg`, `.zip` older than 30 days).
-- `command`: size comes from a tool (`docker system df --format json`).
+- `command`: size comes from a tool (`docker system df --format json`). `sizeField` names the JSON key or the `Label:` line that holds the size, and `filter` selects JSON objects by field values, for example `"sizeField": "Reclaimable", "filter": { "Type": "Build Cache" }`. Without `sizeField` the first size in the output is used. A missing tool, a non-zero exit or output without a size marks the rule unavailable instead of failing the scan.
 - `orphan`: folders in `~/Library/{Application Support,Caches,Containers,Group Containers,Preferences,Logs,Saved Application State,HTTPStorages,WebKit}` named after a bundle id that matches no installed app (Spotlight `kMDItemCFBundleIdentifier` plus a scan of `/Applications` and `~/Applications`). Always Review tier, always Trash, never pre-selected. Skipped: `com.apple.*`, names that are not bundle ids, anything modified in the last 30 days, bundle ids of installed Homebrew formulae and running processes.
 
 Remove kinds: `delete` (permanent), `trash`, `command`.
+
+Paths are matched per component with `fnmatch` globs (`*`, `?`, `[...]`); a leading `.` is never matched by a wildcard and `**` is not supported. The catalog loader reads every `*.json` file in `Resources/rules/`, the file name must be `<id>.json`, and one invalid file fails the whole catalog.
+
+`ignore.json` holds `{ "rules": ["<rule id>"], "paths": ["~/..."] }`. An ignored path drops every item that is the path, lies inside it or contains it.
 
 ### v1 catalog (about 45 rules)
 
@@ -199,7 +203,7 @@ Remove kinds: `delete` (permanent), `trash`, `command`.
 | Containers | | Docker build cache, dangling images, stopped containers, unused volumes (each separate, via `docker`), Colima/Lima images |
 | Languages | go-build, npm cache, pnpm store prune, pip, uv cache, cargo registry cache, golangci-lint, SwiftPM cache | `~/go/pkg/mod`, stale `node_modules`, `target`, `.venv`, `.terraform` |
 | Apple dev | DerivedData, unavailable simulators (`simctl delete unavailable`) | iOS DeviceSupport, old simulators runtimes, Xcode Archives |
-| Package managers | Homebrew cache (`brew cleanup -s`) | |
+| Package managers | Homebrew cache (`brew cleanup --prune=all`) | |
 | Apps | Spotify, Slack, Discord, Teams, Zoom, VS Code and JetBrains caches | |
 | Browsers | Safari, Chrome, Firefox, Arc, Edge, Brave caches only. Never cookies, history, sessions or profiles | |
 | Design | Figma, Sketch caches, Adobe media cache | Final Cut and Premiere render files |

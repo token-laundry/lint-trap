@@ -1,0 +1,16 @@
+{
+  "id": "docker.build-cache",
+  "name": "Docker build cache",
+  "category": "containers",
+  "tier": "review",
+  "detect": {
+    "kind": "command",
+    "command": ["docker", "system", "df", "--format", "json"],
+    "sizeField": "Reclaimable",
+    "filter": { "Type": "Build Cache" }
+  },
+  "remove": { "kind": "command", "command": ["docker", "builder", "prune", "--all", "--force"] },
+  "why": "Layers BuildKit keeps to speed up later image builds. Only cache no build is using right now is removed.",
+  "restore": "Automatic. The next image builds run without cache and take longer.",
+  "minSize": "1GB"
+}
