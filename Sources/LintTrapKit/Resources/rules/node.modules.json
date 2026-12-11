@@ -1,0 +1,11 @@
+{
+  "id": "node.modules",
+  "name": "Stale node_modules",
+  "category": "languages",
+  "tier": "review",
+  "detect": { "kind": "artifact", "names": ["node_modules"], "markers": ["package.json"], "staleDays": 30 },
+  "remove": { "kind": "trash" },
+  "why": "Packages installed for a Node.js project, next to its package.json. Nothing in the folder is written by hand. Listed as stale when the project's own files have not changed for 30 days.",
+  "restore": "Run the project's install command (npm, pnpm or yarn install) in the project folder. Needs a download and takes a while on large projects. Without a lockfile the versions can differ. Items stay in the Trash until it is emptied.",
+  "minSize": "100MB"
+}

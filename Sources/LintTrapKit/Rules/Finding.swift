@@ -19,8 +19,11 @@ public struct Item: Sendable, Equatable, Identifiable {
 
 /// What a rule found on this machine.
 public struct Finding: Sendable, Equatable, Identifiable {
-    public var id: String { rule.id }
+    /// Unique within one scan: the rule id, plus the variant when a rule yields more than one finding.
+    public var id: String { variant.map { "\(rule.id)#\($0)" } ?? rule.id }
     public let rule: Rule
+    /// Tells apart several findings of one rule, for example `stale` and `fresh` project artifacts. Nil otherwise.
+    public let variant: String?
     /// Empty when the size comes from a command instead of paths.
     public let items: [Item]
     public let bytes: Int64
@@ -32,8 +35,9 @@ public struct Finding: Sendable, Equatable, Identifiable {
     /// What is gone for good when this finding is cleaned, from the rule's `dataLoss`. Nil when nothing is.
     public var dataLoss: String? { rule.dataLoss }
 
-    public init(rule: Rule, items: [Item], bytes: Int64, lastUsed: Date?, preselected: Bool) {
+    public init(rule: Rule, items: [Item], bytes: Int64, lastUsed: Date?, preselected: Bool, variant: String? = nil) {
         self.rule = rule
+        self.variant = variant
         self.items = items
         self.bytes = bytes
         self.lastUsed = lastUsed

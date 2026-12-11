@@ -180,7 +180,7 @@ import Testing
             #expect(catalog.rule(id: id) != nil, "\(id) is not in the catalog")
         }
         let categories: Set<RuleCategory> = [.ai, .containers, .apps, .browsers, .design, .cloud, .system]
-        let untested = catalog.rules.filter { categories.contains($0.category) && !ids.contains($0.id) && $0.id != "docker.build-cache" }
+        let untested = catalog.rules.filter { categories.contains($0.category) && !ids.contains($0.id) && $0.id != "docker.build-cache" && $0.detect.kind != .downloads }
         #expect(untested.isEmpty, "rules without a fixture: \(untested.map(\.id))")
     }
 

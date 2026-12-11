@@ -162,3 +162,14 @@ enum DataLossFixtures {
         }
     }
 }
+
+@Suite struct FindingVariantTests {
+    @Test func findingsOfOneRuleGetDistinctIds() {
+        let rule = RuleFixtures.pathsRule(tier: .review)
+        let plain = Finding(rule: rule, items: [], bytes: 1, lastUsed: nil, preselected: false)
+        let stale = Finding(rule: rule, items: [], bytes: 1, lastUsed: nil, preselected: false, variant: "stale")
+        let fresh = Finding(rule: rule, items: [], bytes: 1, lastUsed: nil, preselected: false, variant: "fresh")
+        #expect(plain.id == rule.id)
+        #expect(Set<String>([plain.id, stale.id, fresh.id]).count == 3)
+    }
+}

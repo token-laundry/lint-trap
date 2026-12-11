@@ -1,0 +1,11 @@
+{
+  "id": "downloads.installers",
+  "name": "Old installers in Downloads",
+  "category": "system",
+  "tier": "review",
+  "detect": { "kind": "downloads", "extensions": ["dmg", "pkg", "mpkg", "xip"], "minAgeDays": 30 },
+  "remove": { "kind": "trash" },
+  "why": "Disk images and installer packages directly in the Downloads folder that are at least 30 days old. The software they install is usually in place already.",
+  "restore": "Not automatic. Download the installer again from where it came from, which may no longer offer that version. Items stay in the Trash until it is emptied.",
+  "minSize": "100MB"
+}

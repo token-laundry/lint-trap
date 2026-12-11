@@ -1,0 +1,11 @@
+{
+  "id": "terraform.providers",
+  "name": "Stale Terraform working directories",
+  "category": "languages",
+  "tier": "review",
+  "detect": { "kind": "artifact", "names": [".terraform"], "markers": [".terraform.lock.hcl"], "staleDays": 30 },
+  "remove": { "kind": "trash" },
+  "why": "Provider plugins and modules that terraform init downloaded, next to the lock file. Listed as stale when the project's own files have not changed for 30 days.",
+  "restore": "Run terraform init in the folder. Providers are downloaded again in the locked versions, and the backend and workspace selection are set up again. Items stay in the Trash until it is emptied.",
+  "minSize": "100MB"
+}

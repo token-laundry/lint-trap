@@ -34,8 +34,8 @@ public struct RuleEvaluation: Sendable, Equatable {
     }
 }
 
-/// Applies the catalog to a scan result. Handles `paths`, `command` and `orphan` rules.
-/// `artifact` and `downloads` rules produce no findings here yet.
+/// Applies the catalog to a scan result. Handles `paths`, `command` and `orphan` rules itself and hands
+/// `artifact` and `downloads` rules to their matchers, with ages measured against the scan time.
 ///
 /// Sizes come from the scan tree. Paths the tree does not hold are sized through `sizer`.
 /// Nothing on disk is changed, and commands only report sizes.
@@ -83,11 +83,13 @@ public struct RuleEngine: RuleMatching {
                 case .nothing: break
                 case .unavailable(let reason): unavailable.append(UnavailableRule(rule: rule, reason: reason))
                 }
+            case .artifact:
+                findings += artifactMatcher.findings(for: rule, among: catalog.rules, in: tree, now: tree.scannedAt)
+            case .downloads:
+                if let finding = await downloadsMatcher.finding(for: rule, in: tree, now: tree.scannedAt) { findings.append(finding) }
             case .orphan:
                 let orphans = OrphanMatcher(home: home, ignore: ignore, sizer: sizer, runner: runner, sources: orphanSources)
                 if let finding = await orphans.finding(for: rule, tree: tree) { findings.append(finding) }
-            case .artifact, .downloads:
-                continue
             }
         }
         return RuleEvaluation(findings: findings, unavailable: unavailable)
