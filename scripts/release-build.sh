@@ -72,7 +72,10 @@ codesign --force --sign - --options runtime --timestamp=none \
 step "Verifying"
 codesign --verify --deep --strict --verbose=2 "${app}"
 codesign --verify --strict --verbose=2 "${dist}/linttrap"
-codesign --display --verbose=2 "${app}" 2>&1 | grep -q 'flags=.*runtime' ||
+# Read the whole output first. Piped into `grep -q`, codesign is killed by SIGPIPE
+# when grep exits at the first match, and pipefail turns that into a failure.
+signature="$(codesign --display --verbose=2 "${app}" 2>&1)"
+[[ "${signature}" =~ flags=[^[:space:]]*runtime ]] ||
     fail "the app is not signed with hardened runtime"
 
 app_version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "${app}/Contents/Info.plist")"

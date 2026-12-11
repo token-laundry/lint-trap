@@ -1,0 +1,212 @@
+# Manual test checklist
+
+A person runs this on a real Mac before the release PR is merged. Automated tests cover the logic. This pass covers what they cannot: the real disk, the real Trash, macOS permissions and how the app looks.
+
+## How to use it
+
+- Test the build that will ship: the app artifact of the latest CI run on `main`, or `make release-local` on the commit to release. Not a debug build.
+- Copy the checklist into a comment on the release PR and tick the boxes there. Note the macOS version, the Mac (Apple silicon or Intel) and the commit.
+- A box is ticked only when the expected result was seen. Anything else is a failed box: open an issue, link it in the comment, and do not merge the release PR while a safety box fails.
+- Sections 1 to 9 run on one Mac. Section 10 needs two.
+- The safety sections remove real items. Use a Mac with a backup, and pick findings you can afford to lose.
+
+Two launch arguments help with the visual checks. Neither touches the disk in fake data mode:
+
+```bash
+/Applications/LintTrap.app/Contents/MacOS/LintTrap --fake-data          # fixed sample data, the title bar says "Sample data"
+/Applications/LintTrap.app/Contents/MacOS/LintTrap --show-onboarding    # opens onboarding even after it was shown
+```
+
+## 1. Install and first launch
+
+- [ ] Download the dmg with a browser, open it, drag the app to Applications. Expected: the dmg shows `LintTrap.app` and an `Applications` link, and the copy works.
+- [ ] Double click the app. Expected: macOS refuses to open it, because the copy is quarantined and not notarized.
+- [ ] System Settings > Privacy & Security > Open Anyway. Expected: the app opens, and opens with a plain double click from then on.
+- [ ] On a second copy, run `xattr -dr com.apple.quarantine /Applications/LintTrap.app` in place of Open Anyway. Expected: the app opens without a prompt.
+- [ ] `make install` from a clean checkout. Expected: the app opens without any Gatekeeper prompt and `~/.local/bin/linttrap --version` prints the version in `version.txt`.
+- [ ] The About window and `linttrap --version`. Expected: both show the version being released.
+- [ ] [install.md](install.md) was followed as written for the steps above. Expected: no step was missing or wrong.
+
+## 2. Onboarding
+
+Start from a clean state: quit the app and move `~/Library/Application Support/LintTrap/settings.json` aside, or start with `--show-onboarding`.
+
+Without Full Disk Access (turn it off in System Settings first):
+
+- [ ] First launch. Expected: the onboarding sheet opens on "What Lint Trap does", step 1 of 3.
+- [ ] Continue to "Full Disk Access". Expected: the status reads "Full Disk Access is off." and a list of what is skipped without it is shown.
+- [ ] "Open System Settings". Expected: System Settings opens at Privacy & Security > Full Disk Access. Nothing is changed for you.
+- [ ] Continue to "First scan" and start the scan. Expected: a running count of items and size, then "Scan finished", then the folders skipped for lack of permission with a count each. No permission prompt appears during the scan.
+- [ ] Done. Expected: the sheet closes, the screens show the scan, and the sheet does not open on the next launch.
+- [ ] Skip on step 1 in a fresh state. Expected: the sheet closes, the app works, and the sheet does not open on the next launch.
+
+With Full Disk Access:
+
+- [ ] Stay on the "Full Disk Access" step, turn the switch on in System Settings and come back. Expected: the status changes to "Full Disk Access is on." within a few seconds, or after quitting and reopening the app. The skipped list disappears.
+- [ ] Run the first scan again. Expected: fewer skipped folders than without access, or "No folders were skipped for lack of permission."
+- [ ] Settings > "Show onboarding again". Expected: the main window comes forward with the sheet on step 1.
+- [ ] Back, Continue and Skip with the keyboard only (Return for Continue, Escape for Skip). Expected: every step is reachable and the focus is visible.
+
+After an update (install a build with a different version over the tested one):
+
+- [ ] Open the "Full Disk Access" step. Expected: the status is off again even if the switch in System Settings still shows on. Toggling it off and on, then reopening the app, brings it back. This is the ad hoc signature and is documented in [install.md](install.md).
+
+## 3. Overview
+
+- [ ] Open Overview after a scan. Expected: volume name, state (Healthy, Tight or Critical), a usage bar, free and total space that match Finder's Get Info on the disk within rounding.
+- [ ] Forecast line. Expected: hidden with less than 7 days of history or a flat trend, otherwise "Full in about N days at this pace".
+- [ ] "You can get back". Expected: a Safe and a Review total that equal the group totals on the Clean up screen with the filter on All.
+- [ ] The button on the Safe or Review card. Expected: the Clean up screen opens.
+- [ ] "Grew most this week". Expected: with scans on fewer than two days it says that growth needs scans on at least two different days. Otherwise it lists names with a signed size.
+- [ ] "Where it goes". Expected: a segmented bar by rule category whose parts add up to the scanned folder, with "Other" for what no rule matched.
+- [ ] Physical disk line. Expected: the SMART status matches `diskutil info disk0 | grep SMART`.
+- [ ] Scan from the toolbar, then Stop. Expected: progress is shown while it runs, Stop ends it, the previous results stay on screen.
+- [ ] Before any scan (fresh state, onboarding skipped). Expected: health numbers are shown, the reclaimable totals read "Not known yet", and nothing looks like an error.
+
+## 4. Clean up
+
+- [ ] Open Clean up after a scan. Expected: a Safe group first, then Review, each with a finding count and a size. Safe findings are ticked, Review findings are not.
+- [ ] A row. Expected: checkbox, name, last used when known, tier badge and size.
+- [ ] Expand a row. Expected: why it is there, how it comes back, how it is removed, and the exact paths with sizes or the exact command ("Runs: ...").
+- [ ] A rule that loses data (Trash, or a Docker rule when Docker is installed). Expected: the row carries a visible warning label, is not ticked, and the expanded row says what is gone for good.
+- [ ] "Select all" and "Deselect all" on the Review group. Expected: every row of the group follows, rows that lose data included. Those are still held back by the checkbox on the sheet, see section 5.
+- [ ] Tick and untick rows. Expected: the footer total and item count follow at once and equal the sum of the ticked rows.
+- [ ] Tier filter All, Safe, Review. Expected: the list narrows, and the footer total only counts what is on screen.
+- [ ] A filter with no findings. Expected: "Nothing in this tier" with a hint to choose All.
+- [ ] Nothing ticked. Expected: the review button is disabled.
+- [ ] Start a scan while the list is shown. Expected: a line says the list is from the last scan, and the list stays usable.
+
+## 5. Safety
+
+These are the release blockers. Each one fails the release if the expected result is not seen.
+
+Nothing is removed without the sheet:
+
+- [ ] Run a scan, tick and untick rows, expand rows, switch the filter, switch screens, quit and reopen. Then compare `~/Library/Logs/LintTrap/actions.jsonl` with its state before. Expected: no new lines, and the sizes of two findings you note down are unchanged on disk (`du -sh`).
+- [ ] Click the review button. Expected: a sheet opens that lists every path and every command with its method (Delete, Trash or Command) and size. Nothing has been removed yet.
+- [ ] Cancel on the sheet, and Escape on the sheet. Expected: the sheet closes, nothing is removed, no new lines in `actions.jsonl`.
+- [ ] Press Return on the sheet. Expected: nothing runs. The "Run N actions" button is not the default button.
+- [ ] Set the filter to Safe with a Review row ticked, then open the sheet. Expected: the sheet lists only Safe actions.
+- [ ] The menu bar popover and the Explore screen. Expected: neither can remove anything. "Move to Trash" in Explore is disabled in this version.
+
+The data loss checkbox:
+
+- [ ] Open the sheet with only Safe findings. Expected: no checkbox, the run button is enabled.
+- [ ] Tick a finding that loses data (Trash is the easiest: put a throwaway file in the Trash first) and open the sheet. Expected: the action shows its data loss text, a checkbox "I understand this cannot be undone" appears, and the run button is disabled until it is ticked.
+- [ ] Untick the checkbox again. Expected: the run button is disabled again.
+
+A real cleanup of the Safe tier:
+
+- [ ] Note the free space in Finder. Run the sheet with every Safe finding ticked. Expected: progress per action, then a result per item, with failures and skips named.
+- [ ] The totals after the run. Expected: "Freed now" and "In Trash" are two separate numbers. "Freed now" is close to the change in free space Finder shows. It is measured, not the sum of the estimates.
+- [ ] `actions.jsonl` after the run. Expected: one line per action with time, rule id, path, bytes, method and result.
+- [ ] Scan again. Expected: the cleaned findings are gone or much smaller, and the apps they belong to still start and work.
+- [ ] Stop during a run with several actions. Expected: it stops before the next action, what is done stays done, the rest is reported as not run.
+
+Guard refusals:
+
+- [ ] Open an app that has a cache rule (for example Spotify or Slack), tick its cache finding and run the sheet. Expected: the action is skipped with a reason that names the running app, and the cache is untouched.
+- [ ] Quit the app, back up `~/Library/Application Support/LintTrap/ignore.json`, replace its content with `not json`, and run a cleanup. Expected: the cleanup refuses to run and removes nothing. Restore the file afterwards.
+- [ ] Scan, then delete one of the found folders yourself and create a new empty folder with the same name, then run the sheet without scanning again. Expected: the action is refused or skipped because the item changed since the scan. The new folder is still there.
+- [ ] `linttrap clean --dry-run` in a terminal. Expected: every action is listed with its guard result, nothing is removed, exit code 0, or 2 when the guard refused one.
+- [ ] Look through the paths on the sheet for a whole run. Expected: every path is inside the home folder, and none is in `~/Documents`, `~/Desktop`, `~/Pictures`, `~/.ssh`, `~/.gnupg`, Keychains, Mail, Messages, a cloud-synced folder or a `.git` folder.
+
+Restore from the Trash:
+
+- [ ] Clean one Review finding that is removed by Trash (for example an old installer in Downloads or a stale `node_modules`). Expected: the item is in the Trash, and the result says the space is freed when the Trash is emptied.
+- [ ] History > the entry > "Put Back". Expected: a confirmation that names the original place, then the item is back at its original path with its content, and the entry shows it was put back.
+- [ ] Put back an entry whose original path exists again (recreate the folder first). Expected: refused with a message that something already exists there. Nothing is overwritten and the item stays in the Trash.
+- [ ] Empty the Trash, then look at an older Trash entry. Expected: no "Put Back", or a message that the item is no longer in the Trash.
+- [ ] An entry that was deleted permanently or cleaned by a command. Expected: no "Put Back" button.
+
+Ignore a rule:
+
+- [ ] "Never suggest this" on a row, from the row menu. Expected: a confirmation that says the rule goes to `ignore.json` and nothing is removed.
+- [ ] Confirm. Expected: the row disappears at once, the totals drop, the folder on disk is untouched, and `ignore.json` lists the rule id.
+- [ ] Scan again, and run `linttrap scan`. Expected: the rule does not come back in the app or the CLI.
+- [ ] Remove the id from `ignore.json` and scan. Expected: the finding is back.
+
+## 6. Explore
+
+- [ ] Open Explore after a full scan. Expected: a treemap on the left and an outline sorted by size on the right, both for the home folder.
+- [ ] Select a tile, then a row. Expected: the selection follows in the other pane.
+- [ ] Double click a folder tile, then go back with the breadcrumb and with Command-Up Arrow. Expected: the view drills in and out, and the outline follows.
+- [ ] Colors. Expected: green for a Safe rule match, orange for a Review rule match, gray for no match, and the legend says so.
+- [ ] Compare three folder sizes with `du -sh`. Expected: within a few percent. Sizes are allocated bytes.
+- [ ] Quick Look (Command-Y) and Reveal in Finder (Shift-Command-R) on a selection. Expected: both work on the selected item.
+- [ ] "Move to Trash". Expected: disabled, with a note that it needs the delete engine.
+- [ ] Drill quickly through a large folder. Expected: no stutter that gets in the way, no empty panes.
+
+## 7. History
+
+- [ ] Open History on a Mac with a few days of use. Expected: a free space chart and a chart by category, with the ranges 30 days, 90 days and All.
+- [ ] Open History on a fresh install. Expected: no error and no misleading chart. An empty state is fine.
+- [ ] The action log after section 5. Expected: every action of that run is listed with time, name, target, size and result, grouped by day, newest first.
+- [ ] A failed or refused action. Expected: it is listed with its reason.
+
+## 8. Menu bar, notifications and Settings
+
+- [ ] The menu bar item. Expected: a ring that fills with the used share of the disk, in the normal menu bar color when Healthy, orange when Tight and red when Critical.
+- [ ] Click it. Expected: a popover with the state, free space, the Safe total (or a hint to scan first), the top grower when there is one, and "Open Lint Trap". No cleanup control.
+- [ ] "Open Lint Trap" with the main window closed. Expected: the main window opens and comes forward.
+- [ ] Close the main window. Expected: the menu bar item stays.
+- [ ] Settings > "Open at login" on, then log out and in. Expected: the app starts and the menu bar item is there. Turn it off: it does not start on the next login. The caption under the switch describes the state.
+- [ ] Notifications, first time. Expected: no permission prompt at launch. The prompt appears only when there is something to post.
+- [ ] State notification. Fill the disk with a large throwaway file until the state turns Tight, and wait for the next check (up to 15 minutes with the app open). Expected: one notification that the disk is getting tight. No second one for the same state on the same day, and none when the file is removed and the state recovers.
+- [ ] Settings > "Show notifications" off, then repeat. Expected: no notification.
+- [ ] Settings > "Check for new versions". Expected: off by default. With it off, a network monitor shows no connection from Lint Trap during a whole session.
+- [ ] Change each setting, quit and reopen. Expected: the settings are kept, and `settings.json` holds them.
+
+## 9. CLI
+
+Run each in a terminal. `clean` without `--yes` changes nothing, so the first six are safe anywhere.
+
+- [ ] `linttrap --help` and `linttrap --version`. Expected: the usage text with the four commands, and the version being released.
+- [ ] `linttrap status`. Expected: state, free space, forecast and SMART status that agree with the Overview screen. Exit code 0.
+- [ ] `linttrap rules`. Expected: the catalog as a table with id, tier, category and removal, and a rule count that equals the number of files in `Sources/LintTrapKit/Resources/rules`.
+- [ ] `linttrap scan` and `linttrap scan --full`. Expected: findings with tier and size that agree with the Clean up screen after the same kind of scan. Paths below home are written with `~`.
+- [ ] `linttrap status --json`, `scan --json`, `rules --json`, `clean --json`, each piped to `python3 -m json.tool`. Expected: valid JSON with `schemaVersion`, sizes in bytes and absolute paths.
+- [ ] `linttrap clean`. Expected: the plan for the pre-selected Safe findings, the line "Nothing was changed. Run again with --yes to carry out this plan.", exit code 0, and no new lines in `actions.jsonl`.
+- [ ] `linttrap clean --rule system.trash --yes` with a throwaway file in the Trash. Expected: refused with a message that asks for `--accept-data-loss` and ends with "Nothing was changed.", exit code 1, the Trash is untouched.
+- [ ] `linttrap clean --rule <a review rule id>`. Expected: the plan names only that rule and changes nothing.
+- [ ] `linttrap clean --rule <one safe rule id> --yes` on a finding you can lose. Expected: the action runs, the result is printed, `actions.jsonl` has the line, exit code 0.
+- [ ] `linttrap clean --rule no.such.rule` and `linttrap frobnicate`. Expected: a clear error and exit code 1.
+- [ ] The bare `linttrap` release binary with `LintTrap.app` installed, and the one from `linttrap-X.Y.Z.tar.gz` without the app. Expected: `linttrap rules` works in both cases.
+
+## 10. Orphan finder: zero false positives on two Macs
+
+The rule `leftovers.orphaned-app-data` suggests data of apps that are no longer installed. A false positive here is user data of an installed app in the Trash, so the bar is zero. Do this on two Macs with different sets of apps, one of them a developer machine with Homebrew.
+
+On each Mac:
+
+- [ ] `linttrap scan --full --json` and read the items of `leftovers.orphaned-app-data`, or expand "Data of removed apps" on the Clean up screen. Expected: the finding is in the Review tier, not ticked, removed by Trash.
+- [ ] For every listed folder, decide whether the app it belongs to is installed: look in `/Applications`, `~/Applications`, `brew list`, Setapp or other stores, and at running processes. Expected: no listed folder belongs to an installed app, a Homebrew formula, a command line tool in use, or a helper of an installed app.
+- [ ] Expected: no `com.apple.*` folder, no folder changed in the last 30 days, and no group container of an installed app is listed.
+- [ ] Record the number of listed folders and the number of false positives for this Mac in the release PR comment. Expected: zero false positives.
+- [ ] Move one true orphan to the Trash through the app and put it back from History. Expected: it returns to its original path.
+
+Any false positive blocks the release. Open an issue with the folder name and the app it belongs to, without personal paths.
+
+## 11. Window, appearance and accessibility
+
+Fake data mode is fine for this section.
+
+- [ ] Resize the main window to its minimum size on every screen. Expected: nothing overlaps or is cut off, long names truncate, the Clean up footer and its button stay visible.
+- [ ] Make the window very wide and full screen on every screen. Expected: the layout uses the space sensibly, the treemap redraws.
+- [ ] Collapse and show the sidebar. Expected: the detail screen adapts.
+- [ ] Open the confirmation sheet with many actions. Expected: the list scrolls and the buttons stay visible.
+- [ ] Switch macOS between Light and Dark with the app open, on every screen, the sheet, onboarding, Settings and the menu bar popover. Expected: readable text and tier colors in both, no hardcoded white or black areas.
+- [ ] Turn on Increase Contrast and a larger text size in System Settings > Accessibility. Expected: still readable, nothing cut off.
+- [ ] Keyboard only: Command-1 to Command-4 switch screens, Tab reaches every control, Space toggles a checkbox, the sheet can be cancelled with Escape. Expected: a full approve flow is possible without the mouse.
+- [ ] VoiceOver on the Clean up list, the sheet and the Overview. Expected: every control has a spoken label, rows read name, tier and size, and the data loss warning is spoken.
+- [ ] The app icon in Finder, the Dock and the About window, and the menu bar glyph on a light and a dark menu bar. Expected: sharp at every size.
+
+## 12. Release artifacts
+
+After the release workflow ran, before announcing the version:
+
+- [ ] The release page. Expected: `LintTrap-X.Y.Z.dmg`, `LintTrap-X.Y.Z.zip`, `linttrap`, `linttrap-X.Y.Z.tar.gz` and `SHA256SUMS`.
+- [ ] `shasum -a 256 -c SHA256SUMS` in a folder with all downloads. Expected: every line says OK.
+- [ ] `gh attestation verify LintTrap-X.Y.Z.dmg --repo token-laundry/lint-trap`. Expected: verification succeeds and names the release workflow.
+- [ ] `codesign --display --verbose=2 /Applications/LintTrap.app`. Expected: `flags=0x10002(adhoc,runtime)`, and `lipo -archs /Applications/LintTrap.app/Contents/MacOS/LintTrap` lists both `x86_64` and `arm64`.
+- [ ] When the tap exists: `brew install --cask token-laundry/tap/lint-trap` on a Mac that never had the app. Expected: it installs, prints the caveats, and the app opens without a Gatekeeper prompt.
