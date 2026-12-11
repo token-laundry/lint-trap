@@ -64,7 +64,7 @@ Honest note: if all you want is free cleanup today, `brew install mole` does it.
 
 1. **Health plus the whole disk.** State, trend, forecast, top growers, SMART status, and a whole-disk treemap in the same app as the recommendations. ClearDisk has the forecast but no explorer, DaisyDisk has the explorer but no idea what is safe.
 2. **Rules as reviewable data.** Each rule is one small JSON file saying what, why it is safe, how it comes back, and how it is removed. A PR adds a rule, no Swift needed.
-3. **Beyond dev caches.** Model weights, container data, updater leftovers, aerial wallpapers, app caches, leftovers of removed apps. Agent VM bundles and session transcripts are planned, see the catalog in section 8.
+3. **Beyond dev caches.** Model weights, container data, updater leftovers, aerial wallpapers, app caches, leftovers of removed apps. The Claude desktop VM image is covered, session transcripts are planned, see the catalog in section 8.
 4. **Approve-only, explained.** No scheduled auto-clean, no pre-ticked risky items, no fake urgency, full action log.
 
 ### Feature decisions against the alternatives
@@ -218,7 +218,7 @@ What ships. `linttrap rules` prints the same list from the catalog itself.
 
 | Category | Safe | Review |
 |---|---|---|
-| AI | updater caches (`*.ShipIt`), HuggingFace `xet` cache | Ollama models, HuggingFace hub, LM Studio models |
+| AI | updater caches (`*.ShipIt`), HuggingFace `xet` cache | Ollama models, HuggingFace hub, LM Studio models, Claude desktop VM image (the downloaded image files only, never session data or machine identity) |
 | Containers | | Docker build cache, unused images (dangling included, `docker image prune --all`), stopped containers, unused volumes (each separate, via `docker`), Colima and Lima download caches |
 | Languages | go-build, `~/go/pkg/mod` (via `go clean -modcache`), npm cache, pnpm store prune, pip, uv cache, cargo registry cache, golangci-lint, SwiftPM cache | stale `node_modules`, `target`, `.venv`, Terraform provider plugins (`.terraform/providers` only) |
 | Apple dev | DerivedData | Xcode Archives, device support files (iOS, watchOS, tvOS), unavailable simulators (`simctl delete unavailable`) |
@@ -230,7 +230,7 @@ What ships. `linttrap rules` prints the same list from the catalog itself.
 
 Planned, not in the catalog yet:
 
-- Claude desktop VM bundles and Claude Code transcripts. The bundle mixes downloadable parts with per-machine state (#56).
+- Claude Code transcripts.
 - Old simulator runtimes are not offered. They live in system storage outside the home folder, and Xcode manages them itself in Settings > Components.
 - Arc, Teams, Figma, Sketch, Final Cut and Premiere render files, Google Drive and OneDrive caches. No path has been verified on a real Mac yet.
 - A cache inside a synced folder, such as `~/Dropbox/.dropbox.cache`, is never offered: the guard refuses the whole folder.

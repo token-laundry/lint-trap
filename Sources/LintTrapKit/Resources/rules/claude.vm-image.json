@@ -1,0 +1,25 @@
+{
+  "id": "claude.vm-image",
+  "name": "Claude desktop VM image",
+  "category": "ai",
+  "tier": "review",
+  "detect": {
+    "kind": "paths",
+    "paths": [
+      "~/Library/Application Support/Claude/vm_bundles/claudevm.bundle/rootfs.img",
+      "~/Library/Application Support/Claude/vm_bundles/claudevm.bundle/rootfs.img.zst",
+      "~/Library/Application Support/Claude/vm_bundles/claudevm.bundle/initrd",
+      "~/Library/Application Support/Claude/vm_bundles/claudevm.bundle/initrd-micro",
+      "~/Library/Application Support/Claude/vm_bundles/claudevm.bundle/vmlinuz",
+      "~/Library/Application Support/Claude/vm_bundles/claudevm.bundle/.rootfs.img.origin",
+      "~/Library/Application Support/Claude/vm_bundles/claudevm.bundle/.rootfs.img.zst.origin",
+      "~/Library/Application Support/Claude/vm_bundles/claudevm.bundle/.initrd.origin",
+      "~/Library/Application Support/Claude/vm_bundles/claudevm.bundle/.initrd-micro.origin",
+      "~/Library/Application Support/Claude/vm_bundles/claudevm.bundle/.vmlinuz.origin"
+    ]
+  },
+  "remove": { "kind": "trash" },
+  "why": "The Linux system image the Claude desktop app downloads to run its sandboxed sessions, with the markers that say which version was downloaded. Session data, the machine identity and network settings in the same folder are left alone.",
+  "restore": "Claude downloads the image again the next time a session needs it, which takes a while. Anything installed into the system image itself is not part of that download. Items stay in the Trash until it is emptied.",
+  "minSize": "1GB"
+}
