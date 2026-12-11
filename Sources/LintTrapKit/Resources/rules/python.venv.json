@@ -1,0 +1,11 @@
+{
+  "id": "python.venv",
+  "name": "Stale Python virtual environments",
+  "category": "languages",
+  "tier": "review",
+  "detect": { "kind": "artifact", "names": [".venv"], "markers": ["pyproject.toml", "requirements.txt", "setup.py", "Pipfile"], "staleDays": 30 },
+  "remove": { "kind": "trash" },
+  "why": "A virtual environment inside a Python project: an interpreter link and the installed packages. Listed as stale when the project's own files have not changed for 30 days.",
+  "restore": "Create the environment again and reinstall from the project's dependency file. Packages that were installed by hand and are not in that file do not come back. Items stay in the Trash until it is emptied.",
+  "minSize": "100MB"
+}

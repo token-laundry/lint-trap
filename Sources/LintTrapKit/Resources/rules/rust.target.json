@@ -1,0 +1,11 @@
+{
+  "id": "rust.target",
+  "name": "Stale Rust target folders",
+  "category": "languages",
+  "tier": "review",
+  "detect": { "kind": "artifact", "names": ["target"], "markers": ["Cargo.toml"], "staleDays": 30 },
+  "remove": { "kind": "trash" },
+  "why": "Build output of a Cargo project, next to its Cargo.toml. Listed as stale when the project's own files have not changed for 30 days.",
+  "restore": "Cargo rebuilds it on the next build. The first build compiles every dependency again and is slow. Items stay in the Trash until it is emptied.",
+  "minSize": "500MB"
+}
