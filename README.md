@@ -14,7 +14,7 @@ It recommends and explains. You approve every cleanup.
 
 [Download](https://github.com/token-laundry/lint-trap/releases/latest) · [Install guide](docs/install.md) · [How it stays safe](#how-it-stays-safe) · [Add a rule](#contribute-a-rule)
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/overview-dark.png"><img src="docs/images/overview-light.png" alt="The Overview screen: disk state, free space, a forecast, what can be reclaimed and what grew most this week"></picture>
+<a href="docs/images/overview-light.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/overview-dark.png"><img src="docs/images/overview-light.png" alt="The Overview screen: disk state, free space, a forecast, what can be reclaimed and what grew most this week"></picture></a>
 
 </div>
 
@@ -23,13 +23,11 @@ Native macOS app, free and open source. macOS 14 or newer, Apple silicon or Inte
 > [!NOTE]
 > Lint Trap is young. The app is signed ad hoc and not notarized by Apple, so a downloaded copy needs [one extra step](#install) on first launch. Expect rough edges, and keep a backup.
 
-The screenshots show the app's built-in sample data, not a real disk.
-
 ## A quick look
 
 | Clean up | Explore | History |
 |:--:|:--:|:--:|
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/cleanup-dark.png"><img src="docs/images/cleanup-light.png" alt="The Clean up screen with findings grouped into Safe and Review"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/explore-dark.png"><img src="docs/images/explore-light.png" alt="The Explore screen: a treemap of the home folder next to a list sorted by size"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/history-dark.png"><img src="docs/images/history-light.png" alt="The History screen: free space over time and a log of every cleanup"></picture> |
+| <a href="docs/images/cleanup-light.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/cleanup-dark.png"><img src="docs/images/cleanup-light.png" alt="The Clean up screen with findings grouped into Safe and Review"></picture></a> | <a href="docs/images/explore-light.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/explore-dark.png"><img src="docs/images/explore-light.png" alt="The Explore screen: a treemap of the home folder next to a list sorted by size"></picture></a> | <a href="docs/images/history-light.png"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/history-dark.png"><img src="docs/images/history-light.png" alt="The History screen: free space over time and a log of every cleanup"></picture></a> |
 | Findings in two tiers, each with a reason and the exact paths. | Your home folder as a treemap, coloured to match the list. | Free space over time and every action, with Put Back. |
 
 ## What you get
