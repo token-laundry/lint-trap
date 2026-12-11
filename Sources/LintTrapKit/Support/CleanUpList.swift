@@ -176,10 +176,24 @@ public enum CleanUpText {
         }
     }
 
-    /// `Selected 15.7 GB (2 items)`, or `Nothing selected`.
+    /// `2 findings selected, 15.7 GB`, or `Nothing selected`.
     public static func selectionSummary(_ totals: CleanUpTotals) -> String {
         guard totals.count > 0 else { return "Nothing selected" }
-        return "Selected \(ByteFormat.string(totals.bytes)) (\(count(totals.count, "item")))"
+        return "\(count(totals.count, "finding")) selected, \(ByteFormat.string(totals.bytes))"
+    }
+
+    /// Why the button counts more actions than findings are selected. Nil when the numbers agree.
+    public static func actionCountNote(findingCount: Int, actionCount: Int) -> String? {
+        guard actionCount > 0, findingCount > 0, actionCount != findingCount else { return nil }
+        return actionCount > findingCount
+            ? "\(count(actionCount, "action")): a finding with several paths gets one action per path."
+            : "\(count(actionCount, "action")): a finding whose tool is not installed has nothing to run."
+    }
+
+    /// `Review 9 actions from 8 findings`, or `Review 1 action` when both counts agree.
+    public static func reviewTitle(actionCount: Int, findingCount: Int) -> String {
+        let actions = "Review \(count(actionCount, "action"))"
+        return actionCount == findingCount ? actions : "\(actions) from \(count(findingCount, "finding"))"
     }
 
     /// `Review 2 actions`.

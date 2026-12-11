@@ -12,15 +12,24 @@ struct ExploreView: View {
     let isFakeData: Bool
     /// Breadcrumb name for the scan root.
     let rootTitle: String
+    /// Plans and confirms "Move to Trash". The same view model, sheet and executor as Clean up.
+    let cleanUp: CleanUpViewModel
 
     @State private var navigator: ExploreNavigator
     @State private var previewURL: URL?
 
-    init(tree: SizeTree, findings: [Finding], isFakeData: Bool, rootTitle: String) {
+    /// The outline takes this share of the width, within its limits: enough for names at the
+    /// smallest window, and no wider than a list reads well in a very wide one.
+    static let outlineShare: CGFloat = 0.3
+    static let outlineMinWidth: CGFloat = 280
+    static let outlineMaxWidth: CGFloat = 460
+
+    init(tree: SizeTree, findings: [Finding], isFakeData: Bool, rootTitle: String, cleanUp: CleanUpViewModel) {
         self.tree = tree
         self.findings = findings
         self.isFakeData = isFakeData
         self.rootTitle = rootTitle
+        self.cleanUp = cleanUp
         _navigator = State(initialValue: ExploreNavigator(root: tree.root))
     }
 
@@ -28,20 +37,31 @@ struct ExploreView: View {
         VStack(spacing: 0) {
             ExploreBreadcrumb(navigator: navigator, rootTitle: rootTitle)
             Divider()
-            HStack(spacing: 0) {
-                ExploreTreemap(navigator: navigator, onPrimaryAction: open)
-                    .padding(8)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                Divider()
-                ExploreOutline(navigator: navigator, onPrimaryAction: open, onQuickLook: quickLook)
-                    .frame(minWidth: 260, idealWidth: 340, maxWidth: 420, maxHeight: .infinity)
+            GeometryReader { proxy in
+                let outlineWidth = min(
+                    max(proxy.size.width * Self.outlineShare, Self.outlineMinWidth), Self.outlineMaxWidth)
+                HStack(spacing: 0) {
+                    ExploreTreemap(navigator: navigator, onPrimaryAction: open)
+                        .padding(.leading, Layout.contentPadding)
+                        .padding(.trailing, 12)
+                        .padding(.vertical, 12)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    Divider()
+                    ExploreOutline(
+                        navigator: navigator, isCompact: outlineWidth < 340, onPrimaryAction: open, onQuickLook: quickLook
+                    )
+                    .frame(width: outlineWidth)
+                    .frame(maxHeight: .infinity)
+                }
             }
             Divider()
             ExploreActionBar(
                 navigator: navigator,
                 fileUnavailableReason: fileUnavailableReason,
+                trashUnavailableReason: trashUnavailableReason,
                 quickLook: quickLook,
-                reveal: reveal
+                reveal: reveal,
+                moveToTrash: moveToTrash
             )
         }
         .quickLookPreview($previewURL)
@@ -70,6 +90,28 @@ struct ExploreView: View {
         NSWorkspace.shared.activateFileViewerSelecting([node.url])
     }
 
+    /// Opens the confirmation sheet for the selected item. Nothing is moved here: the sheet's
+    /// button hands the one action plan to the executor, behind the guard.
+    private func moveToTrash() {
+        guard let node = navigator.selectedNode, trashUnavailableReason(node) == nil else { return }
+        cleanUp.reviewManualTrash(Self.item(for: node))
+    }
+
+    private static func item(for node: SizeNode) -> Item {
+        Item(url: node.url, bytes: node.bytes, inode: node.inode, modified: node.modified)
+    }
+
+    /// Why "Move to Trash" cannot act on `node`, or nil when it can.
+    private func trashUnavailableReason(_ node: SizeNode) -> String? {
+        if let reason = fileUnavailableReason(node) { return reason }
+        if !cleanUp.canClean { return "Not available yet." }
+        if cleanUp.phase != .choosing { return "Another cleanup is open. Finish or close it first." }
+        if !cleanUp.canReviewManualTrash(Self.item(for: node)) {
+            return "Only items inside your home folder can be moved to the Trash from here."
+        }
+        return nil
+    }
+
     /// Why Quick Look and Reveal cannot act on `node`, or nil when they can.
     private func fileUnavailableReason(_ node: SizeNode) -> String? {
         if isFakeData { return "Sample data has no files on disk." }
@@ -84,12 +126,15 @@ private struct ExploreBreadcrumb: View {
     let rootTitle: String
 
     var body: some View {
-        HStack(spacing: 6) {
-            Button("Enclosing Folder", systemImage: "chevron.up") { navigator.goUp() }
-                .labelStyle(.iconOnly)
-                .keyboardShortcut(.upArrow, modifiers: .command)
-                .disabled(!navigator.canGoUp)
-                .help("Go to the enclosing folder (Command-Up Arrow)")
+        HStack(spacing: 8) {
+            Button { navigator.goUp() } label: {
+                Image(systemName: "chevron.up")
+            }
+            .buttonStyle(UpButtonStyle())
+            .keyboardShortcut(.upArrow, modifiers: .command)
+            .disabled(!navigator.canGoUp)
+            .help(navigator.canGoUp ? "Go to the enclosing folder (Command-Up Arrow)" : "This is the top folder of the scan")
+            .accessibilityLabel("Enclosing Folder")
 
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 2) {
@@ -102,12 +147,14 @@ private struct ExploreBreadcrumb: View {
                         let name = level == 0 ? rootTitle : node.url.lastPathComponent
                         if level == navigator.path.count - 1 {
                             Text(name).fontWeight(.semibold)
+                                .lineLimit(1)
                                 .padding(.horizontal, 4)
                                 .accessibilityLabel("Current folder: \(name)")
                         } else {
                             Button(name) { navigator.goBack(toLevel: level) }
                                 .buttonStyle(.link)
                                 .foregroundStyle(.primary)
+                                .lineLimit(1)
                                 .padding(.horizontal, 4)
                                 .accessibilityHint("Goes back to this folder")
                         }
@@ -120,30 +167,63 @@ private struct ExploreBreadcrumb: View {
             Spacer(minLength: 8)
             ByteText(bytes: navigator.current.bytes)
                 .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .fixedSize()
                 .accessibilityLabel("Folder size \(ByteFormat.string(navigator.current.bytes))")
             ExploreLegend()
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
+        .padding(.horizontal, Layout.contentPadding)
+        .padding(.vertical, 8)
     }
 }
 
-/// What the treemap colors mean.
+/// The Up button. Drawn by hand so the disabled state stays readable in dark mode, where the
+/// system's disabled bordered button all but disappears.
+private struct UpButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.body.weight(.medium))
+            .foregroundStyle(isEnabled ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
+            .opacity(isEnabled ? 1 : 0.7)
+            .frame(width: 30, height: 22)
+            .background(
+                Color.primary.opacity(configuration.isPressed ? 0.2 : (isEnabled ? 0.1 : 0.05)),
+                in: RoundedRectangle(cornerRadius: 5)
+            )
+            .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(Color.primary.opacity(isEnabled ? 0.12 : 0.1)))
+            .contentShape(Rectangle())
+    }
+}
+
+/// What the treemap colors mean. Each entry stays on one line. When the full wording does not
+/// fit, a shorter one is used.
 private struct ExploreLegend: View {
     var body: some View {
+        ViewThatFits(in: .horizontal) {
+            entries(suffix: " match", note: "Other colors match the list")
+            entries(suffix: "", note: nil)
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Colors: green is a Safe rule match, orange a Review rule match, every other color ties a tile to its row in the list")
+        .help("Green is a Safe rule match, orange a Review rule match. Every other color ties a tile to its row in the list.")
+    }
+
+    private func entries(suffix: String, note: String?) -> some View {
         HStack(spacing: 10) {
             ForEach([Tier.safe, Tier.review], id: \.self) { tier in
                 HStack(spacing: 4) {
                     RoundedRectangle(cornerRadius: 2).fill(tier.color.opacity(0.6)).frame(width: 10, height: 10)
-                    Text("\(tier.title) match")
+                    Text(tier.title + suffix)
                 }
             }
-            Text("Other colors match the list")
+            if let note { Text(note) }
         }
-        .font(.caption)
-        .foregroundStyle(.secondary)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Colors: green is a Safe rule match, orange a Review rule match, every other color ties a tile to its row in the list")
+        .lineLimit(1)
+        .fixedSize()
     }
 }
 
@@ -151,34 +231,43 @@ private struct ExploreLegend: View {
 private struct ExploreActionBar: View {
     let navigator: ExploreNavigator
     let fileUnavailableReason: (SizeNode) -> String?
+    let trashUnavailableReason: (SizeNode) -> String?
     let quickLook: () -> Void
     let reveal: () -> Void
+    let moveToTrash: () -> Void
 
     var body: some View {
+        // Full button labels when the name and its details fit next to them, icons otherwise.
+        ViewThatFits(in: .horizontal) {
+            bar(iconOnly: false, fitted: true)
+            bar(iconOnly: true, fitted: false)
+        }
+        .padding(.horizontal, Layout.contentPadding)
+        .padding(.vertical, 8)
+        .frame(minHeight: 52)
+    }
+
+    private func bar(iconOnly: Bool, fitted: Bool) -> some View {
         HStack(spacing: 12) {
             Group {
                 if let node = navigator.selectedNode {
-                    details(for: node)
+                    details(for: node, fitted: fitted)
                 } else {
                     Text("Select an item to see its size and what you can do with it.")
                         .foregroundStyle(.secondary)
-                        .lineLimit(2)
+                        .lineLimit(fitted ? 1 : 2)
+                        .fixedSize(horizontal: fitted, vertical: true)
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .layoutPriority(-1)
-
-            // Full labels when there is room, icons only in a narrow window.
-            ViewThatFits(in: .horizontal) {
-                buttons(for: navigator.selectedNode, iconOnly: false)
-                buttons(for: navigator.selectedNode, iconOnly: true)
-            }
+            .frame(maxWidth: fitted ? nil : .infinity, alignment: .leading)
+            if fitted { Spacer(minLength: 12) }
+            buttons(for: navigator.selectedNode, iconOnly: iconOnly)
+                .fixedSize()
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
     }
 
-    private func details(for node: SizeNode) -> some View {
+    /// `fitted` asks for the full width of the text, so `ViewThatFits` can tell whether it fits.
+    private func details(for node: SizeNode, fitted: Bool) -> some View {
         HStack(spacing: 8) {
             Image(systemName: node.isDirectory ? "folder" : "doc")
                 .foregroundStyle(.secondary)
@@ -186,6 +275,7 @@ private struct ExploreActionBar: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(node.url.lastPathComponent).fontWeight(.medium).lineLimit(1).truncationMode(.middle)
+                        .help(node.url.lastPathComponent)
                     if let finding = navigator.finding(for: node) {
                         TierBadge(tier: finding.rule.tier)
                     }
@@ -193,9 +283,11 @@ private struct ExploreActionBar: View {
                 Text(summary(for: node))
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                    .lineLimit(fitted ? 1 : 2)
                     .truncationMode(.tail)
+                    .help(summary(for: node))
             }
+            .fixedSize(horizontal: fitted, vertical: true)
         }
         .accessibilityElement(children: .combine)
     }
@@ -226,7 +318,8 @@ private struct ExploreActionBar: View {
     private func buttons(for node: SizeNode?, iconOnly: Bool) -> some View {
         let reason = node.flatMap(fileUnavailableReason)
         let enabled = node != nil && reason == nil
-        let trashReason = "Moving to Trash goes through the delete engine and its confirmation sheet, which this build does not have yet."
+        let trashReason = node.flatMap(trashUnavailableReason)
+        let trashEnabled = node != nil && trashReason == nil
 
         return HStack(spacing: 8) {
             Button("Quick Look", systemImage: "eye", action: quickLook)
@@ -237,18 +330,11 @@ private struct ExploreActionBar: View {
                 .keyboardShortcut("r", modifiers: [.command, .shift])
                 .disabled(!enabled)
                 .help(reason ?? "Show the selected item in Finder (Shift-Command-R)")
-            VStack(alignment: .center, spacing: 1) {
-                Button("Move to Trash", systemImage: "trash") {}
-                    .disabled(true)
-                    .help(trashReason)
-                    .accessibilityHint("Not available yet. It needs the delete engine.")
-                if !iconOnly {
-                    Text("Needs the delete engine")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .accessibilityHidden(true)
-                }
-            }
+            Button("Move to Trash", systemImage: "trash", action: moveToTrash)
+                .keyboardShortcut(.delete, modifiers: .command)
+                .disabled(!trashEnabled)
+                .help(trashReason ?? "Asks first, then moves the selected item to the Trash (Command-Delete). Put it back from History.")
+                .accessibilityHint(trashReason ?? "Opens the confirmation sheet. Nothing is moved before you confirm.")
         }
         .labelStyle(iconOnly ? AnyLabelStyle(.iconOnly) : AnyLabelStyle(.titleAndIcon))
     }

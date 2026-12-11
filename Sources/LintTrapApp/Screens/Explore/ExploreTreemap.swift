@@ -97,16 +97,36 @@ struct ExploreTreemap: View {
         }
     }
 
+    /// A label is drawn only whole or cut at a character with an ellipsis, never through a glyph.
+    /// The size goes first when name and size do not both fit, then the name is shortened, and
+    /// a tile with room for fewer than `minimumLabelCharacters` gets no label.
     private static func drawLabel(for tile: ExploreTile, in rect: CGRect, context: inout GraphicsContext) {
         let font: Font = tile.level == 1 ? .caption.weight(.semibold) : .caption2
-        let size = ByteFormat.string(tile.bytes)
-        let wide = rect.width >= 110
-        let text = Text(wide ? "\(tile.name)  " : tile.name).font(font).foregroundStyle(.primary)
-            + Text(wide ? size : "").font(font).foregroundStyle(.secondary)
-        var clipped = context
-        clipped.clip(to: Path(rect))
-        clipped.draw(text, at: CGPoint(x: rect.minX, y: rect.minY), anchor: .topLeading)
+        func name(_ string: String) -> Text { Text(string).font(font).foregroundStyle(.primary) }
+        let size = Text("  " + ByteFormat.string(tile.bytes)).font(font).foregroundStyle(.secondary)
+        func fits(_ text: Text) -> GraphicsContext.ResolvedText? {
+            let resolved = context.resolve(text)
+            let measured = resolved.measure(in: CGSize(width: CGFloat.greatestFiniteMagnitude, height: rect.height))
+            return measured.width <= rect.width && measured.height <= rect.height + 2 ? resolved : nil
+        }
+
+        var label: GraphicsContext.ResolvedText?
+        if rect.width >= 110 { label = fits(name(tile.name) + size) }
+        if label == nil { label = fits(name(tile.name)) }
+        if label == nil {
+            var count = tile.name.count - 1
+            // Each step drops a quarter of what is left, so a long name takes a few tries.
+            while label == nil, count >= minimumLabelCharacters {
+                label = fits(name(String(tile.name.prefix(count)) + "\u{2026}"))
+                count = min(count - 1, count * 3 / 4)
+            }
+        }
+        guard let label else { return }
+        context.draw(label, at: CGPoint(x: rect.minX, y: rect.minY), anchor: .topLeading)
     }
+
+    /// Fewest characters of a name worth showing before the ellipsis.
+    static let minimumLabelCharacters = 3
 
     private static func accessibilityLabel(for tile: ExploreTile) -> String {
         var parts = [tile.name, ByteFormat.string(tile.bytes)]

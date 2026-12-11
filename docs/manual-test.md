@@ -87,7 +87,8 @@ Nothing is removed without the sheet:
 - [ ] Cancel on the sheet, and Escape on the sheet. Expected: the sheet closes, nothing is removed, no new lines in `actions.jsonl`.
 - [ ] Press Return on the sheet. Expected: nothing runs. The "Run N actions" button is not the default button.
 - [ ] Set the filter to Safe with a Review row ticked, then open the sheet. Expected: the sheet lists only Safe actions.
-- [ ] The menu bar popover and the Explore screen. Expected: neither can remove anything. "Move to Trash" in Explore is disabled in this version.
+- [ ] The menu bar popover. Expected: it cannot remove anything.
+- [ ] "Move to Trash" in Explore. Expected: it only opens the confirmation sheet with one Trash action for the selected item. Cancel closes it and nothing has moved.
 
 The data loss checkbox:
 
@@ -134,7 +135,9 @@ Ignore a rule:
 - [ ] Colors. Expected: green for a Safe rule match, orange for a Review rule match, gray for no match, and the legend says so.
 - [ ] Compare three folder sizes with `du -sh`. Expected: within a few percent. Sizes are allocated bytes.
 - [ ] Quick Look (Command-Y) and Reveal in Finder (Shift-Command-R) on a selection. Expected: both work on the selected item.
-- [ ] "Move to Trash". Expected: disabled, with a note that it needs the delete engine.
+- [ ] "Move to Trash" with nothing selected, and in fake data mode. Expected: disabled, and the tooltip says why.
+- [ ] Select a throwaway file you created below the home folder (not in Documents, Desktop or Pictures), then "Move to Trash". Expected: the confirmation sheet lists one Trash action with the exact path. After the run the file is in the Trash, History lists it as "Selected in Explore" with Put Back, and Put Back returns it.
+- [ ] The same with a throwaway file in `~/Documents`. Expected: the sheet opens, the run reports it as skipped because the location is protected, and the file is still there.
 - [ ] Drill quickly through a large folder. Expected: no stutter that gets in the way, no empty panes.
 
 ## 7. History
@@ -154,7 +157,7 @@ Ignore a rule:
 - [ ] Notifications, first time. Expected: no permission prompt at launch. The prompt appears only when there is something to post.
 - [ ] State notification. Fill the disk with a large throwaway file until the state turns Tight, and wait for the next check (up to 15 minutes with the app open). Expected: one notification that the disk is getting tight. No second one for the same state on the same day, and none when the file is removed and the state recovers.
 - [ ] Settings > "Show notifications" off, then repeat. Expected: no notification.
-- [ ] Settings > "Check for new versions". Expected: off by default. With it off, a network monitor shows no connection from Lint Trap during a whole session.
+- [ ] Settings has no "Check for new versions" switch: the check is not built yet. Expected: a network monitor shows no connection from Lint Trap during a whole session.
 - [ ] Change each setting, quit and reopen. Expected: the settings are kept, and `settings.json` holds them.
 
 ## 9. CLI

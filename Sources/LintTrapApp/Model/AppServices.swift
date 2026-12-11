@@ -7,7 +7,8 @@ import LintTrapKit
 struct AppServices: Sendable {
     var scanner: (any Scanning)?
     var matcher: (any RuleMatching)?
-    /// Runs plans the user approved on the confirmation sheet. Only the Clean up view model holds it.
+    /// Runs plans the user approved on the confirmation sheet: the Clean up selection, and one
+    /// item sent to the Trash from Explore. Only the Clean up view model holds it.
     var cleaner: (any CleanUpRunning)?
     var health: (any HealthReporting)?
     /// Turns selected findings into the actions the confirmation sheet lists.
@@ -16,14 +17,15 @@ struct AppServices: Sendable {
     var ignoreRule: @Sendable (String) throws -> Void = { _ in }
 
     /// The real implementations for the user's home folder: the rule engine on the bundled
-    /// catalog and the executor behind the guard. The matcher and the executor both read
+    /// catalog and the executor behind the guard, through `ManualTrashExecutor`, which adds the
+    /// one rule a manual pick from Explore needs and changes nothing else. The matcher and the executor both read
     /// `ignore.json` again on every pass, so an ignored rule takes effect at once.
     static var live: AppServices {
         let home = FileManager.default.homeDirectoryForCurrentUser
         return AppServices(
             scanner: DiskScanner(),
             matcher: BundledRuleMatcher(home: home),
-            cleaner: ExecutorFactory.executor(home: home),
+            cleaner: ManualTrashExecutor(home: home),
             health: (try? HistoryStore.defaultFileURL()).map { HealthReporter(history: HistoryStore(fileURL: $0)) },
             planBuilder: ExecutorPlanBuilder(),
             ignoreRule: { try IgnoreListStore(home: home).addRule($0) }

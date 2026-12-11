@@ -3,6 +3,7 @@ import SwiftUI
 
 /// Findings grouped by tier with their checkboxes, a footer with the running total, and the
 /// one button that opens the confirmation sheet. Layout in section 10 of docs/design.md.
+/// The sheet itself is presented by `MainWindow`, which Explore shares.
 ///
 /// All state and every decision live in `CleanUpViewModel`. Nothing here can start a cleanup:
 /// the only destructive button is on `CleanUpSheet`.
@@ -25,9 +26,6 @@ struct CleanUpScreen: View {
             } else {
                 unavailable("Nothing to clean up. The last scan found nothing the rules cover.")
             }
-        }
-        .sheet(isPresented: sheetBinding(cleanUp)) {
-            CleanUpSheet(cleanUp: cleanUp)
         }
         .confirmationDialog(
             ignoreCandidate.map { "Never suggest \($0.rule.name)?" } ?? "",
@@ -82,8 +80,7 @@ struct CleanUpScreen: View {
                     .lineLimit(1)
             }
         }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 10)
+        .barColumn()
     }
 
     @ViewBuilder
@@ -116,7 +113,11 @@ struct CleanUpScreen: View {
                                     ),
                                     onIgnore: { ignoreCandidate = finding }
                                 )
-                                Divider().padding(.leading, 20)
+                                .contentColumn()
+                                .padding(.horizontal, Layout.contentPadding)
+                                Divider()
+                                    .contentColumn()
+                                    .padding(.horizontal, Layout.contentPadding)
                             }
                         } header: {
                             groupHeader(group, cleanUp)
@@ -130,8 +131,7 @@ struct CleanUpScreen: View {
     private func groupHeader(_ group: CleanUpGroup, _ cleanUp: CleanUpViewModel) -> some View {
         let allSelected = cleanUp.isAllSelected(group)
         return HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(group.tier.title)
-                .font(.headline)
+            SectionTitle(group.tier.title)
             Text("\(CleanUpText.count(group.findings.count, "finding")), \(ByteFormat.string(group.bytes))")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
@@ -145,9 +145,7 @@ struct CleanUpScreen: View {
             .fixedSize()
             .accessibilityLabel("\(allSelected ? "Deselect" : "Select") all \(group.tier.title) findings")
         }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 8)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .barColumn(vertical: 8)
         .background(.bar)
         .accessibilityElement(children: .contain)
     }
@@ -164,6 +162,13 @@ struct CleanUpScreen: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
+                } else if let note = CleanUpText.actionCountNote(
+                    findingCount: cleanUp.totals.count, actionCount: cleanUp.plannedActionCount)
+                {
+                    Text(note)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
                 }
             }
             Spacer(minLength: 8)
@@ -175,8 +180,7 @@ struct CleanUpScreen: View {
             .fixedSize()
             .help("Shows every path and command before anything is removed")
         }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 12)
+        .barColumn(vertical: 12)
         .background(.bar)
     }
 
@@ -186,22 +190,6 @@ struct CleanUpScreen: View {
         } description: {
             Text(reason)
         }
-    }
-
-    /// The sheet is up from the moment a plan is reviewed until its results are dismissed.
-    /// Closing it never runs anything, and it cannot be closed while a plan runs.
-    private func sheetBinding(_ cleanUp: CleanUpViewModel) -> Binding<Bool> {
-        Binding(
-            get: { cleanUp.phase != .choosing },
-            set: { shown in
-                guard !shown else { return }
-                switch cleanUp.phase {
-                case .confirming: cleanUp.cancelReview()
-                case .finished: cleanUp.dismissResults()
-                case .choosing, .running: break
-                }
-            }
-        )
     }
 }
 
@@ -220,5 +208,5 @@ func scanUnavailableReason(_ model: AppModel) -> String? {
 #Preview {
     CleanUpScreen()
         .environment(AppModel.preview())
-        .frame(width: 600, height: 400)
+        .frame(width: 900, height: 600)
 }

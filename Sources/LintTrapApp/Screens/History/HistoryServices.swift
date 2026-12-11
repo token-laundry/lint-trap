@@ -50,7 +50,10 @@ struct HistoryLiveProvider: HistoryProviding {
         try TrashRestorer(log: log).restore(entry)
     }
 
-    func ruleName(_ id: String) -> String? { rules[id]?.name }
+    /// An item trashed from Explore has no catalog rule. It goes by the name the sheet showed.
+    func ruleName(_ id: String) -> String? {
+        id == ManualTrash.ruleID ? ManualTrash.ruleName : rules[id]?.name
+    }
 
     func category(_ id: String) -> OverviewCategory? { rules[id].map { OverviewCategory($0.category) } }
 }

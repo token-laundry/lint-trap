@@ -8,6 +8,11 @@ struct HistoryActionList: View {
     let restoringID: UUID?
     let askRestore: (HistoryActionRow) -> Void
 
+    /// Whether any row can be put back, so the others reserve the room of the button.
+    private var hasRestorable: Bool {
+        groups.contains { $0.rows.contains(where: \.canRestore) }
+    }
+
     var body: some View {
         LazyVStack(alignment: .leading, spacing: 18) {
             ForEach(groups) { group in
@@ -28,13 +33,14 @@ struct HistoryActionList: View {
                     VStack(spacing: 0) {
                         ForEach(group.rows) { row in
                             if row.id != group.rows.first?.id {
-                                Divider().padding(.leading, 44)
+                                Divider().padding(.leading, 44).padding(.trailing, 12)
                             }
                             HistoryActionRowView(
                                 row: row,
                                 failure: failures[row.id],
                                 isRestoring: restoringID == row.id,
                                 restoreDisabled: restoringID != nil,
+                                reservesRestoreColumn: hasRestorable,
                                 askRestore: { askRestore(row) }
                             )
                         }
@@ -52,7 +58,13 @@ struct HistoryActionRowView: View {
     let failure: String?
     let isRestoring: Bool
     let restoreDisabled: Bool
+    /// True when some row of the list has a Put Back button. Rows without one keep the same
+    /// room free, so the sizes of all rows line up in one column.
+    var reservesRestoreColumn = false
     let askRestore: () -> Void
+
+    /// Wide enough for the longest size `ByteFormat` writes, such as "999 bytes".
+    private static let sizeColumnWidth: CGFloat = 76
 
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
@@ -93,17 +105,25 @@ struct HistoryActionRowView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                if row.entry.result == .done {
-                    ByteText(bytes: row.bytes)
-                        .foregroundStyle(row.countsAsCleaned ? .primary : .secondary)
-                        .fixedSize()
-                }
+                // Every row shows a size. For a failed or refused action it is the size that
+                // was not removed, struck through.
+                ByteText(bytes: row.bytes)
+                    .strikethrough(row.entry.result != .done)
+                    .foregroundStyle(row.countsAsCleaned ? .primary : .secondary)
+                    .lineLimit(1)
+                    .frame(width: Self.sizeColumnWidth, alignment: .trailing)
+                    .help(row.entry.result == .done ? "" : "Not removed")
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(accessibilityLabel)
 
             if row.canRestore {
                 restoreControl
+            } else if reservesRestoreColumn {
+                Button("Put Back") {}
+                    .fixedSize()
+                    .hidden()
+                    .accessibilityHidden(true)
             }
         }
         .padding(.horizontal, 12)

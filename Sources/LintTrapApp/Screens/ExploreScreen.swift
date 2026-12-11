@@ -7,7 +7,10 @@ struct ExploreScreen: View {
 
     var body: some View {
         if let tree = model.tree {
-            ExploreView(tree: tree, findings: model.findings, isFakeData: model.isFakeData, rootTitle: rootTitle(tree))
+            ExploreView(
+                tree: tree, findings: model.findings, isFakeData: model.isFakeData, rootTitle: rootTitle(tree),
+                cleanUp: model.cleanUp
+            )
                 // A new scan starts over at its root.
                 .id(tree.scannedAt)
         } else {

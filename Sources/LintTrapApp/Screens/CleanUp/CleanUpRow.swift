@@ -20,8 +20,7 @@ struct CleanUpRow: View {
             summary
             if isExpanded {
                 details
-                    .padding(.leading, 62)
-                    .padding(.trailing, 20)
+                    .padding(.leading, 42)
                     .padding(.bottom, 12)
             }
         }
@@ -97,7 +96,6 @@ struct CleanUpRow: View {
             .fixedSize()
             .accessibilityLabel("More actions for \(title)")
         }
-        .padding(.horizontal, 20)
         .padding(.vertical, 8)
     }
 

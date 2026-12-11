@@ -50,12 +50,14 @@ public struct CleanUpConfirmation: Sendable, Equatable {
     /// The "I understand this cannot be undone" checkbox.
     public var acknowledgedDataLoss = false
 
-    /// Plans every finding in the order given. The plan is built finding by finding, so each
-    /// action is tied to its finding and not only to its rule.
+    /// Plans every finding, those that lose data first and otherwise in the order given, so
+    /// the sheet opens with the warnings in view. The plan is built finding by finding, so
+    /// each action is tied to its finding and not only to its rule.
     public init(findings: [Finding], builder: ExecutorPlanBuilder, home: URL) {
         var rows: [CleanUpPlanRow] = []
         var unavailable: [String] = []
-        for finding in findings {
+        let ordered = findings.filter { $0.dataLoss != nil } + findings.filter { $0.dataLoss == nil }
+        for finding in ordered {
             let actions = builder.plan(for: [finding]).plan.actions
             if actions.isEmpty {
                 unavailable.append(CleanUpText.title(finding))
@@ -84,6 +86,11 @@ public struct CleanUpConfirmation: Sendable, Equatable {
     public var dataLossRuleNames: [String] {
         var seen: Set<String> = []
         return rows.filter { $0.dataLoss != nil && seen.insert($0.findingID).inserted }.map(\.ruleName)
+    }
+
+    /// Number of findings the plan covers.
+    public var findingCount: Int {
+        Set(rows.map(\.findingID)).count
     }
 
     /// Whether the destructive button is enabled.
@@ -283,6 +290,24 @@ public final class CleanUpViewModel {
         guard canReview else { return }
         let pending = CleanUpConfirmation(findings: selectedFindings, builder: planBuilder, home: home)
         guard !pending.plan.actions.isEmpty else { return }
+        confirmation = pending
+        outcome = nil
+        completedCount = 0
+        phase = .confirming
+    }
+
+    /// Whether `reviewManualTrash` would open the sheet for `item`: the build can clean,
+    /// nothing else is planned or running, and the item lies below home with a known inode.
+    public func canReviewManualTrash(_ item: Item) -> Bool {
+        canClean && phase == .choosing && ManualTrash.finding(for: item, home: home) != nil
+    }
+
+    /// Explore's "Move to Trash": plans one Trash action for the picked item and opens the same
+    /// confirmation sheet. Nothing runs before `confirm()`. The Clean up selection is untouched.
+    public func reviewManualTrash(_ item: Item) {
+        guard canReviewManualTrash(item), let finding = ManualTrash.finding(for: item, home: home) else { return }
+        let pending = CleanUpConfirmation(findings: [finding], builder: planBuilder, home: home)
+        guard pending.plan.actions.count == 1 else { return }
         confirmation = pending
         outcome = nil
         completedCount = 0
