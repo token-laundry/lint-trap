@@ -122,7 +122,7 @@ public struct RuleCatalog: Sendable, Equatable {
     ]
     private static let requiredRuleKeys: [String] = ["id", "name", "category", "tier", "detect", "remove", "why", "restore"]
     private static let detectKeys: Set<String> = [
-        "kind", "paths", "names", "markers", "staleDays", "extensions", "minAgeDays", "command", "sizeField", "filter",
+        "kind", "paths", "names", "markers", "subpaths", "staleDays", "extensions", "minAgeDays", "command", "sizeField", "filter",
     ]
     private static let removeKeys: Set<String> = ["kind", "command", "fallback"]
 
@@ -144,7 +144,7 @@ public struct RuleCatalog: Sendable, Equatable {
             if detect["command"] != nil, !isStringArray(detect["command"]) {
                 issues.append(.notAnArgumentArray("detect.command"))
             }
-            for key in ["paths", "names", "markers", "extensions"] where detect[key] != nil && !isStringArray(detect[key]) {
+            for key in ["paths", "names", "markers", "subpaths", "extensions"] where detect[key] != nil && !isStringArray(detect[key]) {
                 issues.append(.notAnArgumentArray("detect.\(key)"))
             }
         }

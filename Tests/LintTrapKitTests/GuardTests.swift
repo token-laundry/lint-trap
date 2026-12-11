@@ -63,6 +63,11 @@ private let nameless = RunningApp(bundleID: nil, name: nil)
                 try f.file(f.h("work/app/package.json"))
                 return f.decide(try f.dir(f.h("work/app/node_modules")), Rules.artifact)
             },
+            GuardCase("named directory inside an artifact", nil) { f in
+                let rule = Rules.make("test.sub", Detect(kind: .artifact, names: [".terraform"], markers: [".terraform.lock.hcl"], subpaths: ["providers"]))
+                try f.file(f.h("work/stack/.terraform.lock.hcl"))
+                return f.decide(try f.dir(f.h("work/stack/.terraform/providers")), rule)
+            },
             GuardCase("artifact rule without markers", nil) { f in
                 let rule = Rules.make("test.bare", Detect(kind: .artifact, names: ["DerivedData"]))
                 return f.decide(try f.dir(f.h("work/DerivedData")), rule)
@@ -216,6 +221,16 @@ private let nameless = RunningApp(bundleID: nil, name: nil)
             GuardCase("artifact with another name", .outsideRuleRoot) { f in
                 try f.file(f.h("work/app/package.json"))
                 return f.decide(try f.dir(f.h("work/app/vendor")), Rules.artifact)
+            },
+            GuardCase("artifact itself when the rule names directories inside it", .outsideRuleRoot) { f in
+                let rule = Rules.make("test.sub", Detect(kind: .artifact, names: [".terraform"], markers: [".terraform.lock.hcl"], subpaths: ["providers"]))
+                try f.file(f.h("work/stack/.terraform.lock.hcl"))
+                return f.decide(try f.dir(f.h("work/stack/.terraform")), rule)
+            },
+            GuardCase("other directory inside the artifact", .outsideRuleRoot) { f in
+                let rule = Rules.make("test.sub", Detect(kind: .artifact, names: [".terraform"], markers: [".terraform.lock.hcl"], subpaths: ["providers"]))
+                try f.file(f.h("work/stack/.terraform.lock.hcl"))
+                return f.decide(try f.dir(f.h("work/stack/.terraform/modules")), rule)
             },
             GuardCase("artifact without its marker", .outsideRuleRoot) { f in
                 f.decide(try f.dir(f.h("work/app/node_modules")), Rules.artifact)

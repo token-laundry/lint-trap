@@ -268,8 +268,18 @@ public struct Guard: Sendable {
                 && parts.count > 1 && extensions.contains(fold(String(parts[parts.count - 1])))
         case .artifact:
             let markers = (rule.detect.markers ?? []).filter { !$0.contains("/") && !$0.isEmpty }
-            return (rule.detect.names ?? []).contains(name)
-                && (markers.isEmpty || markers.contains { (try? PathResolver.probe(parentPath + "/" + $0, name: $0)) != nil })
+            let subpaths = (rule.detect.subpaths ?? []).filter { !$0.contains("/") && !$0.isEmpty }
+            // With `subpaths` the target is a named directory inside the artifact, and the
+            // artifact itself is not a root. The marker sits next to the artifact either way.
+            var artifactName = name
+            var projectPath = parentPath
+            if !subpaths.isEmpty {
+                guard relative.count >= 2, subpaths.contains(name) else { return false }
+                artifactName = relative[relative.count - 2]
+                projectPath = (parentPath as NSString).deletingLastPathComponent
+            }
+            return (rule.detect.names ?? []).contains(artifactName)
+                && (markers.isEmpty || markers.contains { (try? PathResolver.probe(projectPath + "/" + $0, name: $0)) != nil })
         case .orphan:
             return relative.count == 3 && fold(relative[0]) == fold("Library")
                 && Self.appDataDirectories.contains(relative[1].lowercased())
