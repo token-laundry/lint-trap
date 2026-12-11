@@ -153,6 +153,23 @@ public enum CleanUpText {
         }
     }
 
+    /// The heading of a section of the confirmation sheet.
+    public static func groupTitle(_ method: RemovalMethod) -> String {
+        switch method {
+        case .delete: "Deleted for good"
+        case .command: "Cleaned by its own tool"
+        case .trash: "Moved to the Trash"
+        }
+    }
+
+    /// The destructive button. It says what will happen instead of a neutral "Run".
+    public static func runButtonTitle(methods: Set<RemovalMethod>, actionCount: Int) -> String {
+        if methods == [.trash] { return "Move \(count(actionCount, "item")) to the Trash" }
+        if methods == [.delete] { return "Delete \(count(actionCount, "item"))" }
+        if methods == [.command] { return "Run \(count(actionCount, "command"))" }
+        return "Clean up with \(count(actionCount, "action"))"
+    }
+
     public static func methodTitle(_ method: RemovalMethod) -> String {
         switch method {
         case .delete: "Delete"

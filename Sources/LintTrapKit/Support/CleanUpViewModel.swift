@@ -101,6 +101,37 @@ public struct CleanUpConfirmation: Sendable, Equatable {
     public var estimatedBytes: Int64 {
         plan.actions.reduce(0) { $0 + $1.estimatedBytes }
     }
+
+    /// The rows in the groups the sheet shows: what loses data for good first, then by method.
+    /// Every row is in exactly one group, so a long plan reads as a few counted sections.
+    public var groups: [CleanUpActionGroup] {
+        var result: [CleanUpActionGroup] = []
+        let lossy = rows.filter { $0.dataLoss != nil }
+        if !lossy.isEmpty {
+            result.append(CleanUpActionGroup(id: "dataLoss", title: "Loses data for good", isDataLoss: true, rows: lossy))
+        }
+        for method in [RemovalMethod.delete, .command, .trash] {
+            let matching = rows.filter { $0.dataLoss == nil && $0.action.method == method }
+            guard !matching.isEmpty else { continue }
+            result.append(
+                CleanUpActionGroup(
+                    id: method.rawValue, title: CleanUpText.groupTitle(method), isDataLoss: false, rows: matching))
+        }
+        return result
+    }
+
+    /// The methods the plan uses, for the wording of the destructive button.
+    public var methods: Set<RemovalMethod> { Set(rows.map(\.action.method)) }
+}
+
+/// One section of the confirmation sheet.
+public struct CleanUpActionGroup: Identifiable, Sendable {
+    public let id: String
+    public let title: String
+    public let isDataLoss: Bool
+    public let rows: [CleanUpPlanRow]
+
+    public var estimatedBytes: Int64 { rows.reduce(0) { $0 + $1.action.estimatedBytes } }
 }
 
 /// What a finished run did, for the results view.

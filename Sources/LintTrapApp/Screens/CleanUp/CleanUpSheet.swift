@@ -53,10 +53,16 @@ struct CleanUpSheet: View {
             )
             Divider()
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0) {
-                    ForEach(confirmation.rows) { row in
-                        CleanUpActionRow(row: row, status: nil)
-                        Divider().padding(.horizontal, 20)
+                LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
+                    ForEach(confirmation.groups) { group in
+                        Section {
+                            ForEach(group.rows) { row in
+                                CleanUpActionRow(row: row, status: nil)
+                                Divider().padding(.horizontal, 20)
+                            }
+                        } header: {
+                            groupHeader(group)
+                        }
                     }
                 }
             }
@@ -95,7 +101,10 @@ struct CleanUpSheet: View {
                     Button("Cancel", role: .cancel) { cleanUp.cancelReview() }
                         .keyboardShortcut(.cancelAction)
                     // Not the default button on purpose: Return must never start a cleanup.
-                    Button("Run \(CleanUpText.count(count, "action"))", role: .destructive) { cleanUp.confirm() }
+                    Button(
+                        CleanUpText.runButtonTitle(methods: confirmation.methods, actionCount: count),
+                        role: .destructive
+                    ) { cleanUp.confirm() }
                         .disabled(!cleanUp.canConfirm)
                         .help(
                             confirmation.requiresDataLossAcknowledgement && !confirmation.acknowledgedDataLoss
@@ -105,6 +114,31 @@ struct CleanUpSheet: View {
             }
             .padding(20)
         }
+    }
+
+    /// Stays at the top of the list while its rows scroll, so a long plan keeps its bearings.
+    private func groupHeader(_ group: CleanUpActionGroup) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            if group.isDataLoss {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.red)
+                    .accessibilityHidden(true)
+            }
+            Text(group.title)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(group.isDataLoss ? .red : .primary)
+            Spacer(minLength: 8)
+            Text("\(CleanUpText.count(group.rows.count, "action")), about \(ByteFormat.string(group.estimatedBytes))")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 6)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.bar)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 
     // MARK: Running
@@ -251,10 +285,12 @@ struct CleanUpActionRow: View {
                         .lineLimit(1)
                         .truncationMode(.tail)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    Text(ByteFormat.string(row.action.estimatedBytes))
+                    // After a run this is still the size the scan saw, not what the action freed.
+                    Text((status == nil ? "" : "est. ") + ByteFormat.string(row.action.estimatedBytes))
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
                         .fixedSize()
+                        .help(status == nil ? "Size in the last scan" : "Size in the last scan. The totals above are measured.")
                 }
                 Text(row.target)
                     .font(.callout.monospaced())
