@@ -116,8 +116,8 @@ No Apple license is required. The App Store is not an option anyway, since its s
 |---|---|---|
 | **Build from source** (`make install`) | 0 | No Gatekeeper prompt at all. Locally built apps carry no quarantine flag |
 | **Ad-hoc signed zip/dmg on GitHub Releases** | 0 | First launch is blocked. User opens System Settings > Privacy & Security > Open Anyway, or runs `xattr -dr com.apple.quarantine /Applications/LintTrap.app`. Since macOS 15 the old right-click > Open shortcut is gone |
-| **Own Homebrew tap** (`token-laundry/homebrew-tap`) | 0 | `brew install --cask token-laundry/tap/lint-trap`. The cask strips quarantine in `postflight` |
-| Official homebrew-cask | needs Developer ID | Homebrew 5 deprecated `--no-quarantine` and announced that casks failing Gatekeeper leave the main repo from 2026-09-01. Not verified whether that landed on schedule |
+| **Own Homebrew tap** (`token-laundry/homebrew-tap`) | 0 | `brew install --cask token-laundry/tap/lint-trap`. The cask strips quarantine in `postflight_steps` and says so in its caveats. See `packaging/homebrew/README.md` |
+| Official homebrew-cask | needs Developer ID | Casks that fail Gatekeeper are deprecated, disabled and then removed from the main repo, and `--no-quarantine` no longer exists (checked against Homebrew 7.0.19) |
 | **Developer ID + notarization** | $99/yr | Double-click works. Eligible for official homebrew-cask |
 
 Known cost of the free route: an ad-hoc signature has no stable identity, so macOS forgets the Full Disk Access grant after every update. The user re-toggles it once per release. A Developer ID fixes that.

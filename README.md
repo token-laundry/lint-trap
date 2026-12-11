@@ -19,6 +19,16 @@ Status: design accepted, implementation not started. There is nothing to install
 - Use the network, apart from an optional version check.
 - Clean on a schedule, "optimize" memory, or show alarming counters.
 
+## Install with Homebrew
+
+Available once the first release is published and the tap exists:
+
+```bash
+brew install --cask token-laundry/tap/lint-trap
+```
+
+Lint Trap is signed ad hoc and not notarized. The cask removes the quarantine attribute so the app can start, and prints why. The `linttrap` CLI is not part of the cask yet: download it from the [release page](https://github.com/token-laundry/lint-trap/releases) or build from source. Details: [packaging/homebrew/README.md](packaging/homebrew/README.md).
+
 ## Build from source
 
 Needs Xcode 16 or newer and [XcodeGen](https://github.com/yonaskolb/XcodeGen).

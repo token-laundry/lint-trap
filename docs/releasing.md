@@ -75,7 +75,7 @@ feat/12-scanner --PR, squash--> main --bot updates--> release PR --human merges-
    - writes `SHA256SUMS`
    - creates a build provenance attestation for every artifact
    - uploads everything to the GitHub Release
-6. A final job opens a PR in `token-laundry/homebrew-tap` that bumps the cask version and checksum.
+6. A final job opens a PR in `token-laundry/homebrew-tap` that bumps the cask version and checksum. It copies `packaging/homebrew/Casks/lint-trap.rb` from the tag, fills in the version and the dmg line of `SHA256SUMS` with `scripts/bump-cask.sh`, and pushes `bump/lint-trap-X.Y.Z`. A maintainer merges that PR in the tap. The job is skipped, and the release still succeeds, when the secret `HOMEBREW_TAP_TOKEN` is missing or the release is a prerelease. Setup: [packaging/homebrew/README.md](../packaging/homebrew/README.md).
 
 Moving to Developer ID later changes step 5 only: the signing identity comes from repository secrets and a `notarytool` step is added.
 
@@ -101,7 +101,7 @@ Same flow. `fix:` PR into `main`, merge the release PR. There is no separate hot
 | Workflow | Trigger | Does |
 |---|---|---|
 | `ci.yml` | PR, push to `main` | `swift build`, `swift test`, rule catalog validation, app build, PR title check, uploads the app artifact |
-| `release.yml` | push to `main` | release-please, then build and publish when a release was created |
+| `release.yml` | push to `main` | release-please, then build, publish and open the tap PR when a release was created |
 
 Workflow rules:
 
@@ -109,4 +109,4 @@ Workflow rules:
 - `permissions:` is set per job and starts from `contents: read`.
 - `persist-credentials: false` on checkout unless the job has to push.
 - The PR title check is a short script in the repo, not a third-party action.
-- No secrets are needed until the tap PR job and, later, Developer ID signing.
+- One secret: `HOMEBREW_TAP_TOKEN`, a fine-grained token that can write to the tap repository only. Only the `tap` job reads it. Developer ID signing will add more later.
