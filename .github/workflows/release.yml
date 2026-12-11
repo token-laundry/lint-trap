@@ -117,8 +117,95 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: gh release upload "${TAG_NAME}" dist/* --clobber
 
-  # TODO(#22): the Homebrew tap bump goes here.
-  # A job that needs [release-please, publish] and opens a PR in
-  # token-laundry/homebrew-tap with the new cask version and the dmg checksum
-  # from SHA256SUMS. It needs a token for the tap repository, which is why it
-  # is a separate issue.
+  # Opens a pull request in the tap with the new cask version and checksum.
+  # The only job that sees HOMEBREW_TAP_TOKEN, and it holds nothing that can
+  # write to this repository. Without the secret it passes and does nothing.
+  # See packaging/homebrew/README.md.
+  tap:
+    name: Bump the Homebrew cask
+    needs: [release-please, publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      TAG_NAME: ${{ needs.release-please.outputs.tag_name }}
+      VERSION: ${{ needs.release-please.outputs.version }}
+      TAP_REPO: token-laundry/homebrew-tap
+      CASK: Casks/lint-trap.rb
+    steps:
+      - name: Decide whether to bump
+        id: gate
+        env:
+          TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          if [[ -z "${TAP_TOKEN}" ]]; then
+            echo "::notice::HOMEBREW_TAP_TOKEN is not set, skipping the tap bump."
+            echo "bump=false" >> "${GITHUB_OUTPUT}"
+          elif [[ "${VERSION}" == *-* ]]; then
+            echo "::notice::${VERSION} is a prerelease, the cask stays on the latest stable version."
+            echo "bump=false" >> "${GITHUB_OUTPUT}"
+          else
+            echo "bump=true" >> "${GITHUB_OUTPUT}"
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.gate.outputs.bump == 'true'
+        with:
+          ref: ${{ needs.release-please.outputs.tag_name }}
+          persist-credentials: false
+
+      - name: Read the dmg checksum from the published SHA256SUMS
+        if: steps.gate.outputs.bump == 'true'
+        id: sum
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release download "${TAG_NAME}" --pattern SHA256SUMS --dir "${RUNNER_TEMP}/release"
+          sha256="$(awk -v file="LintTrap-${VERSION}.dmg" '$2 == file || $2 == "*" file { print $1 }' \
+            "${RUNNER_TEMP}/release/SHA256SUMS")"
+          if [[ ! "${sha256}" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "SHA256SUMS has no single entry for LintTrap-${VERSION}.dmg" >&2
+            exit 1
+          fi
+          echo "sha256=${sha256}" >> "${GITHUB_OUTPUT}"
+
+      - name: Open the pull request in the tap
+        if: steps.gate.outputs.bump == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          SHA256: ${{ steps.sum.outputs.sha256 }}
+        run: |
+          branch="bump/lint-trap-${VERSION}"
+          title="lint-trap ${VERSION}"
+          tap="${RUNNER_TEMP}/tap"
+
+          gh auth setup-git
+          git clone --depth 1 "https://github.com/${TAP_REPO}.git" "${tap}"
+
+          # The cask in this repository is the source. The tap gets a copy
+          # with the version and checksum filled in.
+          mkdir -p "$(dirname "${tap}/${CASK}")"
+          cp packaging/homebrew/Casks/lint-trap.rb "${tap}/${CASK}"
+          scripts/bump-cask.sh "${VERSION}" "${SHA256}" "${tap}/${CASK}"
+
+          cd "${tap}"
+          git add "${CASK}"
+          if git diff --cached --quiet; then
+            echo "::notice::The tap already has lint-trap ${VERSION}."
+            exit 0
+          fi
+
+          git switch -c "${branch}"
+          git -c user.name="github-actions[bot]" \
+            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "${title}"
+          git push --force origin "${branch}"
+
+          if [[ -n "$(gh pr list --repo "${TAP_REPO}" --head "${branch}" --state open --json number --jq '.[].number')" ]]; then
+            echo "::notice::A pull request for ${branch} is already open, the branch was updated."
+            exit 0
+          fi
+          gh pr create --repo "${TAP_REPO}" --head "${branch}" --title "${title}" \
+            --body "Bumps the cask to [${TAG_NAME}](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/tag/${TAG_NAME}). The checksum is the \`LintTrap-${VERSION}.dmg\` line of that release's \`SHA256SUMS\`. Opened by the release workflow of ${GITHUB_REPOSITORY}."
