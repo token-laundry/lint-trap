@@ -13,6 +13,7 @@ struct ExploreScreen: View {
             )
                 // A new scan starts over at its root.
                 .id(tree.scannedAt)
+                .environment(\.exploreReveal, ExploreReveal(id: model.exploreReveal) { model.exploreReveal = nil })
         } else {
             ContentUnavailableView {
                 Label(SidebarItem.explore.title, systemImage: SidebarItem.explore.systemImage)
@@ -37,4 +38,21 @@ struct ExploreScreen: View {
     ExploreScreen()
         .environment(AppModel.preview())
         .frame(width: 900, height: 560)
+}
+
+/// An item another screen asked Explore to select, and how to say it was done.
+struct ExploreReveal {
+    var id: String?
+    var done: @MainActor () -> Void = {}
+}
+
+private struct ExploreRevealKey: EnvironmentKey {
+    static let defaultValue = ExploreReveal()
+}
+
+extension EnvironmentValues {
+    var exploreReveal: ExploreReveal {
+        get { self[ExploreRevealKey.self] }
+        set { self[ExploreRevealKey.self] = newValue }
+    }
 }

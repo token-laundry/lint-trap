@@ -71,7 +71,7 @@ import Testing
         #expect(growers.first?["grownBytes"] as? Int64 == 3_100_000_000)
         #expect(Set(json.keys) == [
             "schemaVersion", "state", "totalBytes", "freeBytes", "purgeableBytes", "forecastDays", "smart",
-            "localSnapshotCount", "topGrowers",
+            "localSnapshotCount", "topGrowers", "trends",
         ])
     }
 

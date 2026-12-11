@@ -29,6 +29,17 @@ enum SampleData {
             Grower(id: "sample.container-images", name: "Container images", grownBytes: 8_200 * mb),
             Grower(id: "sample.build-cache", name: "Build cache", grownBytes: 3_100 * mb),
             Grower(id: "sample.ai-models", name: "Downloaded AI models", grownBytes: 1_400 * mb),
+        ],
+        trends: [
+            GrowthTrend(
+                id: "sample.container-images", name: "Container images", bytes: 22_400 * mb, grownBytes: 14_300 * mb,
+                days: 28, steps: 9, risingSteps: 8),
+            GrowthTrend(
+                id: "sample.build-cache", name: "Build cache", bytes: 14_000 * mb, grownBytes: 6_900 * mb,
+                days: 28, steps: 9, risingSteps: 7),
+            GrowthTrend(
+                id: "sample.ai-models", name: "Downloaded AI models", bytes: 18_500 * mb, grownBytes: 5_600 * mb,
+                days: 28, steps: 9, risingSteps: 2),
         ]
     )
 

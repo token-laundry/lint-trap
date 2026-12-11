@@ -24,6 +24,12 @@ enum CLIJSON {
             "smart": report.smart.rawValue,
             "localSnapshotCount": report.localSnapshotCount,
             "topGrowers": report.topGrowers.map { ["id": $0.id, "name": $0.name, "grownBytes": $0.grownBytes] as [String: Any] },
+            "trends": report.trends.map {
+                [
+                    "id": $0.id, "name": $0.name, "bytes": $0.bytes, "grownBytes": $0.grownBytes, "days": $0.days,
+                    "bytesPerWeek": $0.bytesPerWeek, "steady": $0.isSteady,
+                ] as [String: Any]
+            },
         ]
     }
 

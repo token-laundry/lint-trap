@@ -16,6 +16,7 @@ struct ExploreView: View {
     let cleanUp: CleanUpViewModel
 
     @State private var navigator: ExploreNavigator
+    @Environment(\.exploreReveal) private var revealRequest
     @State private var previewURL: URL?
 
     /// The outline takes this share of the width, within its limits: enough for names at the
@@ -34,6 +35,16 @@ struct ExploreView: View {
     }
 
     var body: some View {
+        content
+            // Another screen asked for an item: select it, which opens the outline down to it.
+            .task(id: revealRequest.id) {
+                guard let id = revealRequest.id else { return }
+                navigator.selectedID = id
+                revealRequest.done()
+            }
+    }
+
+    private var content: some View {
         VStack(spacing: 0) {
             ExploreBreadcrumb(navigator: navigator, rootTitle: rootTitle)
             Divider()

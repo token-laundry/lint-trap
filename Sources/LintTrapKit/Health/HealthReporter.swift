@@ -54,7 +54,8 @@ public struct HealthReporter: HealthReporting {
             forecastDays: Forecast.daysUntilFull(samples, currentFree: capacity.available),
             smart: await smart,
             localSnapshotCount: await snapshots.count,
-            topGrowers: TopGrowers.compute(samples, name: growerName)
+            topGrowers: TopGrowers.compute(samples, name: growerName),
+            trends: GrowthTrends.compute(samples, name: growerName)
         )
     }
 

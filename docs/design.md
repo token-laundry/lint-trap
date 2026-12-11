@@ -140,6 +140,8 @@ Shown next to it:
 - **Purgeable** space macOS will release itself (`volumeAvailableCapacityForImportantUsage` minus `volumeAvailableCapacity`) and local Time Machine snapshots. Informational in v1.
 - **Forecast**: linear fit over the last 14 daily samples. "Full in ~N days", hidden when the trend is flat or history is under 7 days.
 - **Top growers**: rule categories and folders that grew most in 7 days.
+- **Trends**: per rule over the last 30 days of history: how much it grew and in how many of the steps between samples it went up. Growth in at least three steps and in three of four steps counts as steady, which tells a habit (a build cache) from one large download. Shown on the Overview as "Over the last month" and in `status --json` as `trends`.
+- **Largest outside the rules**: the largest files and folders of the last scan that no rule matched, named up to three levels below the home folder. A folder that holds a rule match is opened further so only its unmatched parts are listed. It reads the scan result only, and a row opens the item in Explore. Nothing is recommended for removal here.
 - **Physical disk**: SMART status of the internal disk as reported by `diskutil info` (Verified / Failing / Not supported), no admin rights. A Failing status overrides the state with a "back up now" banner. Wear level details are out of scope for v1.
 
 ## 7. Safety model

@@ -357,6 +357,94 @@ struct GrowersSection: View {
     }
 }
 
+/// "Over the last month": what kept growing, and whether it grows as a habit.
+struct TrendsSection: View {
+    let trends: [GrowthTrend]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Layout.titleSpacing) {
+            SectionTitle("Over the last month")
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(trends.prefix(4)) { trend in
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Image(systemName: trend.isSteady ? "arrow.up.right.circle.fill" : "arrow.up.right.circle")
+                            .foregroundStyle(trend.isSteady ? AnyShapeStyle(Tier.review.color) : AnyShapeStyle(.secondary))
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(trend.name).lineLimit(1)
+                            Text(GrowthText.note(trend))
+                                .font(.callout)
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+        }
+    }
+}
+
+/// "Largest outside the rules": where the rest of the space went, with a way to look at it.
+struct UncoveredSection: View {
+    let items: [UncoveredItem]
+    let home: URL
+    let onOpen: (UncoveredItem) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Layout.titleSpacing) {
+            SectionTitle("Largest outside the rules")
+            let largest = items.map(\.bytes).max() ?? 0
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(items) { item in
+                    Button { onOpen(item) } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: item.isDirectory ? "folder" : "doc")
+                                .foregroundStyle(.secondary)
+                                .frame(width: 18)
+                                .accessibilityHidden(true)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(item.url.lastPathComponent).lineLimit(1)
+                                Text(place(of: item))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                                    .truncationMode(.head)
+                            }
+                            Spacer(minLength: 8)
+                            SizeBar(value: item.bytes, total: largest, tint: .secondary, height: 6)
+                                .frame(width: 90)
+                                .accessibilityHidden(true)
+                            ByteText(bytes: item.bytes)
+                                .frame(minWidth: 64, alignment: .trailing)
+                            Image(systemName: "chevron.right")
+                                .font(.caption)
+                                .foregroundStyle(.tertiary)
+                                .accessibilityHidden(true)
+                        }
+                        .padding(.vertical, 5)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("\(item.url.lastPathComponent), \(ByteFormat.string(item.bytes)), in \(place(of: item))")
+                    .accessibilityHint("Shows it in Explore")
+                }
+            }
+            Text("No rule says anything about these. Open one in Explore to see what it holds.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    /// The folder the item is in, with the home folder written as `~`.
+    private func place(of item: UncoveredItem) -> String {
+        let parent = item.url.deletingLastPathComponent().standardizedFileURL.path
+        let root = home.standardizedFileURL.path
+        if parent == root { return "~" }
+        return parent.hasPrefix(root + "/") ? "~" + parent.dropFirst(root.count) : parent
+    }
+}
+
 /// "Where it goes": the last scan split by rule category, with everything else as Other.
 struct CategorySection: View {
     let shares: [CategoryShare]?

@@ -43,6 +43,8 @@ public struct HealthReport: Sendable, Codable, Equatable {
     public let localSnapshotCount: Int
     /// Largest growth over the last 7 days, largest first.
     public let topGrowers: [Grower]
+    /// What grew over the last 30 days of history, with how steadily. Empty with too little history.
+    public let trends: [GrowthTrend]
 
     public init(
         state: HealthState,
@@ -52,8 +54,10 @@ public struct HealthReport: Sendable, Codable, Equatable {
         forecastDays: Int?,
         smart: SmartStatus,
         localSnapshotCount: Int,
-        topGrowers: [Grower]
+        topGrowers: [Grower],
+        trends: [GrowthTrend] = []
     ) {
+        self.trends = trends
         self.state = state
         self.total = total
         self.free = free
