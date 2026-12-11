@@ -240,6 +240,28 @@ private let nameless = RunningApp(bundleID: nil, name: nil)
         ])
     }
 
+    /// A real home has the protected directories. Sharing a parent such as `Library` with one
+    /// of them must not make a rule's own location protected.
+    @Test func allowsRuleRootsNextToExistingProtectedLocations() throws {
+        let f = try FakeHome()
+        for entry in GuardDenylist.standard.subtrees {
+            try f.dir(f.h(entry))
+        }
+        let cache = f.decide(try f.dir(f.h("Library/Caches/go-build")), Rules.caches, kind: .directory)
+        #expect(cache.reason == nil)
+        let appData = Rules.paths("~/Library/Application Support/example/Cache")
+        let support = f.decide(try f.dir(f.h("Library/Application Support/example/Cache")), appData, kind: .directory)
+        #expect(support.reason == nil)
+        let npm = f.decide(try f.dir(f.h(".npm/_cacache")), Rules.caches, kind: .directory)
+        #expect(npm.reason == nil)
+
+        // The protected directories themselves, and what is inside them, stay refused.
+        let keychains = f.decide(f.h("Library/Keychains"), Rules.paths("~/Library/Keychains"), kind: .directory)
+        #expect(keychains.reason == .denylisted)
+        let mail = f.decide(try f.file(f.h("Library/Mail/V10/box")), Rules.paths("~/Library/Mail"), kind: .file)
+        #expect(mail.reason == .denylisted)
+    }
+
     @Test func refusesDenylisted() throws {
         var rows: [GuardCase] = []
         // Every protected directory, addressed directly and by something inside it,
