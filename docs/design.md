@@ -324,9 +324,28 @@ Same core, useful for scripts, CI images and agents. Read-only by default.
 ```
 linttrap status [--json]
 linttrap scan [--full] [--json]
-linttrap rules
-linttrap clean --rule <id>... [--yes]     # prints the plan and exits without --yes
+linttrap rules [--json]
+linttrap clean [--rule <id>...] [--dry-run] [--yes] [--accept-data-loss] [--json]
 ```
+
+- `clean` prints the plan and exits. It changes nothing without `--yes`, and the delete engine is not even started.
+- Without `--rule` the plan holds the findings a scan pre-selects, never more. Review rules and rules that lose data are cleaned only when named with `--rule`.
+- `--dry-run` hands the plan to the delete engine with `dryRun`: every guard check runs and the action log gets its dry lines, nothing else changes. It wins over `--yes`.
+- A plan with a `dataLoss` action prints the text under the action. `--yes` alone refuses the whole plan, `--accept-data-loss` has to be given as well.
+- `--json` prints one object with a `schemaVersion` field (currently 1). Every field is always present, a value that does not apply is `null`. Sizes are bytes, dates are ISO 8601 in UTC, paths are absolute. Text output writes paths below home with `~`.
+- Exit codes: 0 ok, 1 error (bad usage, a failed load, a failed action, a data loss plan without `--accept-data-loss`), 2 the guard refused at least one action and none failed.
+- Arguments are parsed by hand in `LintTrapKit/CLI`, which also holds the commands so they are tested with fakes. `Sources/linttrap` is only the entry point.
+
+### Where the CLI finds the rule catalog
+
+The catalog is a directory of JSON files, so the binary does not carry it. `RuleCatalogLocation` looks in this order and takes the first directory that exists, after resolving symlinks to the binary:
+
+1. the SwiftPM resource bundle next to the binary (a build directory)
+2. `../share/linttrap/rules` from the binary. `make install` and the release archive `linttrap-X.Y.Z.tar.gz` use this layout
+3. the resources of the app bundle the binary is inside of, or of a loaded bundle (the app itself, a test run)
+4. `LintTrap.app` in `/Applications` or `~/Applications`. This is what the bare `linttrap` release binary relies on
+
+When none exists the catalog fails to load with a message and exit code 1. `Bundle.module` is not used, because it stops the process when the bundle is not where the build left it.
 
 ## 12. Repository layout
 
@@ -341,8 +360,9 @@ lint-trap/
       Rules/                  # Rule, RuleCatalog, Matchers
       Clean/                  # Plan, Guard, Executor, ActionLog
       Health/                 # VolumeInfo, History, Forecast
+      CLI/                    # argument parsing, commands, output
       Resources/rules/*.json
-    linttrap/                 # CLI
+    linttrap/                 # CLI entry point
     LintTrapApp/              # SwiftUI
   Tests/LintTrapKitTests/
   .github/workflows/          # test, release

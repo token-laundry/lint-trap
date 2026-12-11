@@ -39,7 +39,8 @@ public struct RuleCatalog: Sendable, Equatable {
     public static func bundled() throws -> RuleCatalog {
         guard let directory = RuleCatalogLocation.bundledRulesDirectory else {
             throw RuleCatalogError(problems: [
-                RuleProblem(file: nil, ruleId: nil, issue: .unreadableFile("bundled rules directory is missing"))
+                RuleProblem(file: nil, ruleId: nil, issue: .unreadableFile(
+                    "the rule files were not found next to this program, in ../share/linttrap/rules or in an installed LintTrap.app"))
             ])
         }
         return try load(from: directory)
