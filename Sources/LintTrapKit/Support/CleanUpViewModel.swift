@@ -215,6 +215,28 @@ public final class CleanUpViewModel {
 
     public var canClean: Bool { cleaner != nil }
 
+    /// Finds out why a finding cannot be cleaned right now. Nil in builds without it.
+    public var blockers: CleanUpBlockers? {
+        didSet { refreshBlockers() }
+    }
+    /// Finding id to the reason it cannot be cleaned now. Blocked findings are shown, cannot
+    /// be ticked, and count neither in the totals nor in the plan.
+    public private(set) var blocked: [String: String] = [:]
+
+    public func blocker(for finding: Finding) -> String? { blocked[finding.id] }
+
+    /// Asks again which findings are blocked: apps are started and quit while the list is open.
+    public func refreshBlockers() {
+        var next: [String: String] = [:]
+        if let blockers {
+            for finding in findings {
+                if let reason = blockers.reason(for: finding) { next[finding.id] = reason }
+            }
+        }
+        blocked = next
+        refreshPlannedActionCount()
+    }
+
     /// How old a scan may be before a plan can no longer be built or run from it.
     public static let maxScanAge: TimeInterval = 24 * 60 * 60
     /// When the scan behind the findings finished. The owner sets it with every scan.
@@ -244,11 +266,11 @@ public final class CleanUpViewModel {
 
     /// The ticked findings the list shows right now, in list order. This is what gets planned.
     public var selectedFindings: [Finding] {
-        selection.selected(in: visibleFindings)
+        selection.selected(in: visibleFindings.filter { blocked[$0.id] == nil })
     }
 
     public var totals: CleanUpTotals {
-        selection.totals(in: visibleFindings)
+        selection.totals(in: visibleFindings.filter { blocked[$0.id] == nil })
     }
 
     /// Whether the button that opens the confirmation sheet is enabled.
@@ -260,7 +282,7 @@ public final class CleanUpViewModel {
     public func setFindings(_ newFindings: [Finding]) {
         findings = newFindings
         selection.reconcile(with: newFindings)
-        refreshPlannedActionCount()
+        refreshBlockers()
     }
 
     public func isSelected(_ finding: Finding) -> Bool {
@@ -268,7 +290,7 @@ public final class CleanUpViewModel {
     }
 
     public func setSelected(_ finding: Finding, _ isSelected: Bool) {
-        guard phase == .choosing else { return }
+        guard phase == .choosing, blocked[finding.id] == nil else { return }
         selection.set(finding.id, selected: isSelected)
         refreshPlannedActionCount()
     }
@@ -303,6 +325,7 @@ public final class CleanUpViewModel {
 
     /// Builds the plan from the visible selection and opens the confirmation sheet.
     public func review() {
+        refreshBlockers()
         guard canReview else { return }
         let pending = CleanUpConfirmation(findings: selectedFindings, builder: planBuilder, home: home)
         guard !pending.plan.actions.isEmpty else { return }

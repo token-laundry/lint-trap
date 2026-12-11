@@ -1,0 +1,46 @@
+import Foundation
+
+/// Says, before the confirmation sheet, why a finding cannot be cleaned right now. The guard
+/// makes the real decision when a plan runs. This only reads, so the list can tell the user
+/// up front instead of after a refused run.
+public struct CleanUpBlockers: Sendable {
+    public let home: URL
+    public let planBuilder: ExecutorPlanBuilder
+    public let runningApps: RunningAppsProvider
+
+    public init(
+        home: URL,
+        planBuilder: ExecutorPlanBuilder = ExecutorPlanBuilder(),
+        runningApps: @escaping RunningAppsProvider = SystemRunningApps.provider
+    ) {
+        self.home = home
+        self.planBuilder = planBuilder
+        self.runningApps = runningApps
+    }
+
+    /// The reason `finding` cannot be cleaned now, or nil when nothing known stands in the way.
+    public func reason(for finding: Finding) -> String? {
+        if planBuilder.plan(for: [finding]).plan.actions.isEmpty {
+            return "The tool that cleans this was not found on this Mac."
+        }
+        guard !finding.items.isEmpty, let apps = try? runningApps() else { return nil }
+        var owner: RunningApp?
+        for item in finding.items {
+            let tokens = AppOwnership.ownerTokens(relative(item.url))
+            guard !tokens.isEmpty, let app = apps.first(where: { AppOwnership.owns($0, tokens: tokens) }) else {
+                // At least one item can be cleaned, so the finding stays selectable.
+                return nil
+            }
+            owner = owner ?? app
+        }
+        let name = owner?.name ?? "The app that owns this"
+        return "\(name) is running. Quit it to clean this."
+    }
+
+    private func relative(_ url: URL) -> [String] {
+        let homeParts = home.standardizedFileURL.pathComponents
+        let parts = url.standardizedFileURL.pathComponents
+        guard parts.count > homeParts.count, Array(parts.prefix(homeParts.count)) == homeParts else { return [] }
+        return Array(parts.dropFirst(homeParts.count))
+    }
+}
