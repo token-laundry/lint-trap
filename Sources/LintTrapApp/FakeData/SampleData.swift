@@ -204,6 +204,22 @@ enum SampleData {
             ),
             finding(
                 Rule(
+                    id: "sample.container-volumes",
+                    name: "Unused container volumes",
+                    category: .containers,
+                    tier: .review,
+                    detect: Detect(kind: .command, command: ["sample-container", "system", "df"]),
+                    remove: Removal(kind: .command, command: ["sample-container", "volume", "prune", "--all"]),
+                    why: "Volumes no container uses. They often hold database data, so check them first.",
+                    restore: "Not automatic. A new container starts with an empty volume.",
+                    dataLoss: "Everything stored in the removed volumes is deleted for good."
+                ),
+                items: [],
+                bytes: 4_800 * mb,
+                lastUsedDaysAgo: nil
+            ),
+            finding(
+                Rule(
                     id: "sample.wallpaper-videos",
                     name: "Wallpaper videos",
                     category: .system,
