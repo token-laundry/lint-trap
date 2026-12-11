@@ -154,6 +154,8 @@ After each update:
 2. Turn Lint Trap off and on again. If that does not help, select it, remove it with the minus button and add `/Applications/LintTrap.app` again.
 3. Quit and reopen Lint Trap.
 
+Signs of a grant that no longer applies: a scan reports folders it could not read, and moving the data of other apps to the Trash fails with a message that macOS did not allow it.
+
 This also applies to a source build, because every build has a new ad hoc signature. A Developer ID signature would remove this step. That is planned for when the app is announced more widely, see [design.md](design.md), section 5.
 
 ### The CLI
