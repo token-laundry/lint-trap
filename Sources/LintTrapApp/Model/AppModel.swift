@@ -115,7 +115,11 @@ final class AppModel {
 
         // Findings that were cleaned or ignored leave every screen, not only the Clean up list.
         cleanUp.onRunFinished = { [weak self] in
-            Task { await self?.refreshHealthAfterChange() }
+            guard let self else { return }
+            Task { await self.refreshHealthAfterChange() }
+            // The tree and the remaining findings describe the disk before the run. Scan again
+            // so Explore and Clean up show what is there now. Sample data has nothing to rescan.
+            if !self.isFakeData { self.startScan() }
         }
         cleanUp.onFindingsRemoved = { [weak self] ids in
             guard let self else { return }
@@ -202,6 +206,7 @@ final class AppModel {
                 return
             }
             self.tree = tree
+            self.cleanUp.scannedAt = Date()
             do {
                 let found = try await matcher?.findings(in: tree) ?? []
                 self.findings = found.sorted { $0.bytes > $1.bytes }

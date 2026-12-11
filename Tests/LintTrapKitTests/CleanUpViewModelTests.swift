@@ -19,6 +19,36 @@ import Testing
 
     // MARK: - The destructive button
 
+    @Test func refusesToPlanOrRunFromAScanOlderThanADay() async {
+        let cleaner = CleanUpRecordingCleaner()
+        let model = model([F.finding("cache")], cleaner: cleaner)
+        let scanned = Date(timeIntervalSince1970: 1_000_000)
+        var clock = scanned.addingTimeInterval(60)
+        model.scannedAt = scanned
+        model.now = { clock }
+        #expect(!model.scanIsTooOld)
+        #expect(model.canReview)
+
+        // The sheet was opened in time and then left open past the limit.
+        model.review()
+        #expect(model.canConfirm)
+        clock = scanned.addingTimeInterval(CleanUpViewModel.maxScanAge + 1)
+        #expect(model.scanIsTooOld)
+        #expect(!model.canConfirm)
+        model.confirm()
+        await model.waitForRun()
+        #expect(cleaner.plans.isEmpty, "nothing runs from an old scan")
+
+        model.cancelReview()
+        #expect(!model.canReview)
+        model.review()
+        #expect(model.confirmation == nil)
+
+        // A new scan makes it usable again.
+        model.scannedAt = clock
+        #expect(model.canReview)
+    }
+
     @Test func tellsItsOwnerWhenARunEndsSoFreeSpaceCanBeReadAgain() async {
         let cleaner = CleanUpRecordingCleaner()
         let model = model([F.finding("cache")], cleaner: cleaner)

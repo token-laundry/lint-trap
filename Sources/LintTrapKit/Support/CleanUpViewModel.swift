@@ -215,6 +215,20 @@ public final class CleanUpViewModel {
 
     public var canClean: Bool { cleaner != nil }
 
+    /// How old a scan may be before a plan can no longer be built or run from it.
+    public static let maxScanAge: TimeInterval = 24 * 60 * 60
+    /// When the scan behind the findings finished. The owner sets it with every scan.
+    public var scannedAt: Date?
+    /// The clock, replaceable in tests.
+    public var now: @MainActor () -> Date = { Date() }
+
+    /// Whether the findings come from a scan too old to act on. The disk has moved on since,
+    /// so the app asks for a new scan instead of planning from old sizes and paths.
+    public var scanIsTooOld: Bool {
+        guard let scannedAt else { return false }
+        return now().timeIntervalSince(scannedAt) > Self.maxScanAge
+    }
+
     public var groups: [CleanUpGroup] {
         CleanUpList.groups(findings, filter: tierFilter)
     }
@@ -239,7 +253,7 @@ public final class CleanUpViewModel {
 
     /// Whether the button that opens the confirmation sheet is enabled.
     public var canReview: Bool {
-        canClean && phase == .choosing && plannedActionCount > 0
+        canClean && phase == .choosing && plannedActionCount > 0 && !scanIsTooOld
     }
 
     /// Takes in the findings of a scan. Choices for findings that are still there are kept.
@@ -301,7 +315,7 @@ public final class CleanUpViewModel {
     /// Whether `reviewManualTrash` would open the sheet for `item`: the build can clean,
     /// nothing else is planned or running, and the item lies below home with a known inode.
     public func canReviewManualTrash(_ item: Item) -> Bool {
-        canClean && phase == .choosing && ManualTrash.finding(for: item, home: home) != nil
+        canClean && phase == .choosing && !scanIsTooOld && ManualTrash.finding(for: item, home: home) != nil
     }
 
     /// Explore's "Move to Trash": plans one Trash action for the picked item and opens the same
@@ -331,7 +345,7 @@ public final class CleanUpViewModel {
 
     /// Whether the destructive button is enabled.
     public var canConfirm: Bool {
-        phase == .confirming && canClean && (confirmation?.canRun ?? false)
+        phase == .confirming && canClean && !scanIsTooOld && (confirmation?.canRun ?? false)
     }
 
     /// The destructive button. Runs the plan the sheet shows, and nothing else.
