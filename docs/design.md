@@ -344,6 +344,7 @@ linttrap status [--json]
 linttrap scan [--full] [--json]
 linttrap rules [--json]
 linttrap clean [--rule <id>...] [--full] [--dry-run] [--yes] [--accept-data-loss] [--json]
+linttrap mcp
 ```
 
 - `clean` prints the plan and exits. It changes nothing without `--yes`, and the delete engine is not even started.
@@ -353,6 +354,15 @@ linttrap clean [--rule <id>...] [--full] [--dry-run] [--yes] [--accept-data-loss
 - `--json` prints one object with a `schemaVersion` field (currently 1). Every field is always present, a value that does not apply is `null`. Sizes are bytes, dates are ISO 8601 in UTC, paths are absolute. Text output writes paths below home with `~`.
 - Exit codes: 0 ok, 1 error (bad usage, a failed load, a failed action, a data loss plan without `--accept-data-loss`), 2 the guard refused at least one action and none failed.
 - Arguments are parsed by hand in `LintTrapKit/CLI`, which also holds the commands so they are tested with fakes. `Sources/linttrap` is only the entry point.
+
+### MCP server
+
+`linttrap mcp` is a Model Context Protocol server for AI assistants that run on the same Mac. The assistant starts it as a child process and exchanges one JSON-RPC message per line over standard input and output. There is no port, no daemon and no network call, so the "no network" rule holds. The protocol is written by hand in `LintTrapKit/CLI/MCPServer.swift`, with no dependency.
+
+- Tools: `disk_status`, `scan`, `list_rules`, `explain_rule`, `plan_cleanup`. Each returns the document of the matching `--json` command.
+- Every tool only reads. `plan_cleanup` builds a plan and never starts the delete engine, not even for a dry run, so the action log stays untouched. Its result names the `linttrap clean` command the person runs to carry it out. An assistant can be misled by text it reads, and here a mistake costs data, so removal stays with the person.
+- Results hold paths and names from the disk. The server's instructions tell the assistant to treat them as data.
+- Privacy: Lint Trap sends nothing, but the assistant's provider sees what the assistant reads. The README says so.
 
 ### Where the CLI finds the rule catalog
 

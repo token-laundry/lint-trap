@@ -53,6 +53,10 @@ public enum CLI {
                 return CLIExitCode.ok
             case .clean(let options):
                 return try await clean(options, environment: environment, output: output)
+            case .mcp:
+                await MCPServer(environment: environment).serve(
+                    readLine: { readLine(strippingNewline: true) }, write: output.out)
+                return CLIExitCode.ok
             }
         } catch {
             output.err("linttrap: \(error)")
@@ -89,7 +93,9 @@ public enum CLI {
         var report: ExecutorReport?
     }
 
-    private static func clean(_ options: CLICleanOptions, environment: CLIEnvironment, output: CLIOutput) async throws -> Int32 {
+    /// The plan for the named rules, or for what a scan pre-selects when none is named.
+    /// Scans and reads only. The delete engine is not started.
+    static func planSummary(_ options: CLICleanOptions, environment: CLIEnvironment) async throws -> (summary: CleanSummary, built: ExecutorPlanBuilder.Output) {
         let catalog = try environment.catalog()
         let unknown = options.ruleIDs.filter { catalog.rule(id: $0) == nil }
         guard unknown.isEmpty else {
@@ -123,6 +129,12 @@ public enum CLI {
         )
         summary.fullScan = options.full
 
+        return (summary, built)
+    }
+
+    private static func clean(_ options: CLICleanOptions, environment: CLIEnvironment, output: CLIOutput) async throws -> Int32 {
+        var (summary, built) = try await planSummary(options, environment: environment)
+        let dataLoss = summary.dataLoss
         if !built.plan.actions.isEmpty {
             if options.dryRun {
                 summary.mode = .dryRun

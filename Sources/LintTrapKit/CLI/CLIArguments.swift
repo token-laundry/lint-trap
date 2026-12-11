@@ -37,6 +37,8 @@ public enum CLICommand: Sendable, Equatable {
     case scan(full: Bool, json: Bool)
     case rules(json: Bool)
     case clean(CLICleanOptions)
+    /// A Model Context Protocol server on standard input and output, for AI assistants on this Mac.
+    case mcp
 }
 
 /// The command line could not be understood.
@@ -56,6 +58,7 @@ public enum CLIParser {
           linttrap scan [--full] [--json]
           linttrap rules [--json]
           linttrap clean [--rule <id>...] [--full] [--dry-run] [--yes] [--accept-data-loss] [--json]
+          linttrap mcp
           linttrap --version
           linttrap --help
 
@@ -71,6 +74,10 @@ public enum CLIParser {
                      --yes                carry the plan out
                      --accept-data-loss   needed with --yes when an action loses data for good
 
+          mcp      Serves the read-only commands to an AI assistant on this Mac over standard
+                   input and output (Model Context Protocol). It opens no network port and
+                   cannot remove anything.
+
         Exit codes: 0 ok, 1 error, 2 refused by the guard.
         """
 
@@ -83,6 +90,10 @@ public enum CLIParser {
             return .help
         case "--version", "-v":
             return .version
+        case "mcp":
+            if rest.contains("--help") || rest.contains("-h") { return .help }
+            guard rest.isEmpty else { throw CLIUsageError("mcp takes no options") }
+            return .mcp
         case "status", "scan", "rules", "clean":
             if rest.contains("--help") || rest.contains("-h") { return .help }
         default:

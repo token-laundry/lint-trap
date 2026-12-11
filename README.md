@@ -115,6 +115,21 @@ linttrap clean --full --rule <id>  # scan the whole home folder first, for rules
 - A plan that loses data for good needs `--accept-data-loss` on top of `--yes`.
 - Exit codes: 0 ok, 1 error, 2 refused by the guard.
 
+## Ask an AI assistant
+
+`linttrap mcp` lets an AI assistant on your Mac ask Lint Trap what the disk holds, so you can ask "why is my disk full?" in plain words.
+
+```bash
+claude mcp add linttrap -- linttrap mcp
+```
+
+Any assistant that speaks the Model Context Protocol works: point it at the command `linttrap mcp`.
+
+- The assistant starts `linttrap mcp` itself and talks to it over standard input and output. No network port is opened and nothing runs in the background.
+- It can read disk health, scan results and the rule catalog, and describe a cleanup plan.
+- It cannot remove anything. A plan names the command you run yourself, or you carry it out in the app.
+- Lint Trap sends nothing anywhere, but what the assistant reads goes wherever that assistant runs. With a cloud model, folder names and paths from your home folder leave your Mac. Use a local model if that matters to you.
+
 ## How it stays safe
 
 - Nothing is removed without an explicit click on a sheet that lists exact paths, commands and sizes. That sheet holds the only destructive button in the app.
