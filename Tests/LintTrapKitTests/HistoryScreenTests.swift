@@ -198,7 +198,7 @@ private func rows(
         )
 
         #expect(groups.map(\.day) == ["2026-12-11", "2026-12-10", "2026-11-30"])
-        #expect(groups.map(\.title) == ["Today", "Yesterday", "Nov 30, 2026"])
+        #expect(groups.map(\.title) == ["Today, December 11", "Yesterday, December 10", "Monday, November 30"])
         #expect(groups[0].summary == nil)
         #expect(groups[1].rows.map(\.id) == [failed.id, deleted.id, trashed.id])
         #expect(groups[1].cleanedBytes == 2 * gb)
@@ -242,6 +242,17 @@ private func rows(
         #expect(HistoryActions.restoreNote(back) == "Put back since")
         #expect(HistoryActions.restoreNote(rows([trashed])[0]) == nil)
         #expect(HistoryActions.restoreQuestion(gone).contains("~/Models"))
+
+        let failed = rows([entry(.delete, hour: 11, bytes: 2 * gb, result: .failed, detail: "busy")])[0]
+        #expect(HistoryActions.accessibilityLabel(failed).contains("2.0 GB not removed"))
+    }
+
+    @Test func dayTitlesAddTheYearOnlyForAnotherYear() {
+        let groups = HistoryActions.groups(
+            rows([entry(.delete, day: "2025-12-31", hour: 9), entry(.delete, day: "2026-01-01", hour: 9)]),
+            now: time("2026-01-01", hour: 20), calendar: utc, locale: Locale(identifier: "en_US_POSIX")
+        )
+        #expect(groups.map(\.title) == ["Today, January 1", "Yesterday, December 31, 2025"])
     }
 
     @Test func everyRestoreFailureHasItsOwnPlainReason() {

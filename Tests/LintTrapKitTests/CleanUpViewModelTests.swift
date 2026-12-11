@@ -27,7 +27,7 @@ import Testing
 
         let sheet = try! #require(model.confirmation)
         #expect(sheet.requiresDataLossAcknowledgement)
-        #expect(sheet.rows.map(\.dataLoss) == [nil, "Everything in the volumes is gone."])
+        #expect(sheet.rows.map(\.dataLoss) == ["Everything in the volumes is gone.", nil], "data loss comes first")
         #expect(!sheet.canRun)
         #expect(!model.canConfirm)
         #expect(sheet.dataLossRuleNames == ["Name of volumes"])

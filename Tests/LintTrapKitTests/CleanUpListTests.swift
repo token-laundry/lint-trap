@@ -136,8 +136,8 @@ import Testing
 
     @Test func summaryAndButtonText() {
         #expect(CleanUpText.selectionSummary(CleanUpTotals(count: 0, bytes: 0)) == "Nothing selected")
-        #expect(CleanUpText.selectionSummary(CleanUpTotals(count: 1, bytes: 1_700_000_000)) == "Selected 1.7 GB (1 item)")
-        #expect(CleanUpText.selectionSummary(CleanUpTotals(count: 2, bytes: 15_700_000_000)) == "Selected 15.7 GB (2 items)")
+        #expect(CleanUpText.selectionSummary(CleanUpTotals(count: 1, bytes: 1_700_000_000)) == "1 finding selected, 1.7 GB")
+        #expect(CleanUpText.selectionSummary(CleanUpTotals(count: 2, bytes: 15_700_000_000)) == "2 findings selected, 15.7 GB")
         #expect(CleanUpText.reviewButtonTitle(actionCount: 1) == "Review 1 action")
         #expect(CleanUpText.reviewButtonTitle(actionCount: 4) == "Review 4 actions")
     }

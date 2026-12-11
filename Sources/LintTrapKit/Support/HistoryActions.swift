@@ -72,7 +72,7 @@ public struct HistoryActionGroup: Sendable, Equatable, Identifiable {
     public var id: String { day }
     /// Local calendar day, `yyyy-MM-dd`.
     public let day: String
-    /// "Today", "Yesterday" or the date.
+    /// The date, led by "Today" or "Yesterday" for those two days and by the weekday otherwise.
     public let title: String
     /// Newest first.
     public let rows: [HistoryActionRow]
@@ -207,20 +207,26 @@ public enum HistoryActions {
         }
     }
 
+    /// Every header carries its date in one format: "Today, December 11",
+    /// "Yesterday, December 10", "Monday, November 30". The year is added when it is not
+    /// this year.
     private static func dayTitle(day: String, date: Date, today: String, calendar: Calendar, locale: Locale) -> String {
-        if day == today { return "Today" }
-        if let dayNumber = HistoryDay.number(of: day), let todayNumber = HistoryDay.number(of: today),
-            todayNumber - dayNumber == 1
-        {
-            return "Yesterday"
-        }
         let formatter = DateFormatter()
         formatter.calendar = calendar
         formatter.timeZone = calendar.timeZone
         formatter.locale = locale
-        formatter.dateStyle = .medium
-        formatter.timeStyle = .none
-        return formatter.string(from: date)
+        let sameYear = day.prefix(4) == today.prefix(4)
+        func text(_ template: String) -> String {
+            formatter.setLocalizedDateFormatFromTemplate(template + (sameYear ? "" : "y"))
+            return formatter.string(from: date)
+        }
+        if day == today { return "Today, " + text("dMMMM") }
+        if let dayNumber = HistoryDay.number(of: day), let todayNumber = HistoryDay.number(of: today),
+            todayNumber - dayNumber == 1
+        {
+            return "Yesterday, " + text("dMMMM")
+        }
+        return text("EEEEdMMMM")
     }
 
     // MARK: Words
@@ -301,7 +307,11 @@ public enum HistoryActions {
     public static func accessibilityLabel(_ row: HistoryActionRow) -> String {
         var parts = [row.title, statusText(row)]
         if !row.target.isEmpty { parts.append(row.target) }
-        if row.entry.result == .done { parts.append(ByteFormat.string(row.bytes)) }
+        if row.entry.result == .done {
+            parts.append(ByteFormat.string(row.bytes))
+        } else if row.bytes > 0 {
+            parts.append("\(ByteFormat.string(row.bytes)) not removed")
+        }
         if let note = restoreNote(row) { parts.append(note) }
         if let problem = problemText(row) { parts.append(problem) }
         return parts.joined(separator: ", ")

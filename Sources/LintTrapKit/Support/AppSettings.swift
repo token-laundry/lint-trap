@@ -4,8 +4,9 @@ import Foundation
 public struct AppSettings: Sendable, Codable, Equatable {
     /// Notify on a state change to Tight or Critical and on large growth.
     public var notificationsEnabled: Bool
-    /// Ask GitHub Releases once in a while whether a newer version exists.
-    /// The only network call the app makes, so it starts off.
+    /// Ask GitHub Releases once in a while whether a newer version exists. Off by default.
+    /// The check is not built yet and Settings has no switch for it. The key stays so files
+    /// written by earlier versions decode, and so the check has its setting when it arrives.
     public var versionCheckEnabled: Bool
     /// Open Lint Trap at login.
     public var launchAtLogin: Bool
