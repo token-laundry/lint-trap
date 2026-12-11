@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.3.0](https://github.com/token-laundry/lint-trap/compare/v0.2.1...v0.3.0) (2026-12-11)
+
+
+### Features
+
+* **app:** a sidebar that shows the disk, and a treemap that reads as separate items ([#85](https://github.com/token-laundry/lint-trap/issues/85)) ([71dd725](https://github.com/token-laundry/lint-trap/commit/71dd725e0b7711aab1b20a6a9f91797551049b48))
+* **app:** show what keeps growing and the largest things no rule covers ([#88](https://github.com/token-laundry/lint-trap/issues/88)) ([0ed9c35](https://github.com/token-laundry/lint-trap/commit/0ed9c358561b0b5781a24ec83f30a27451e4c960))
+* **cli:** linttrap mcp, a local server so an AI assistant can ask about the disk ([#87](https://github.com/token-laundry/lint-trap/issues/87)) ([70cd383](https://github.com/token-laundry/lint-trap/commit/70cd383b83a46aeb7dbd08df9af775b5f3b1f5dd))
+
 ## [0.2.1](https://github.com/token-laundry/lint-trap/compare/v0.2.0...v0.2.1) (2026-12-11)
 
 
