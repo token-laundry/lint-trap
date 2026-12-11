@@ -60,7 +60,15 @@ struct ExploreTreemap: View {
         case .safe: Tier.safe.color.opacity(tile.level == 1 ? 0.45 : 0.6)
         case .review: Tier.review.color.opacity(tile.level == 1 ? 0.45 : 0.6)
         case .manual, nil:
-            if case .other = tile.content { Color.gray.opacity(0.12) } else { Color.gray.opacity(tile.level == 1 ? 0.2 : 0.3) }
+            if let index = tile.colorIndex {
+                if case .other = tile.content {
+                    ExplorePalette.color(index).opacity(0.14)
+                } else {
+                    ExplorePalette.color(index).opacity(tile.level == 1 ? 0.28 : 0.5)
+                }
+            } else {
+                Color.gray.opacity(0.12)
+            }
         }
     }
 
