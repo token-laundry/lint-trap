@@ -49,7 +49,7 @@ struct CleanUpSheet: View {
             header(
                 CleanUpText.reviewTitle(actionCount: count, findingCount: confirmation.findingCount),
                 "About \(ByteFormat.string(confirmation.estimatedBytes)), by the sizes of the last scan.",
-                "Only what is listed here is touched."
+                CleanUpText.scopeNote(hasCommand: confirmation.rows.contains { $0.methodTitle == "Command" })
             )
             Divider()
             ScrollView {

@@ -5,18 +5,19 @@ import Foundation
 ///
 /// "Anything git-tracked" cannot be checked from a rule file. The delete engine enforces it at removal time.
 public enum ProtectedPaths {
-    public static let homeRelative: [[String]] = [
-        [".ssh"],
-        [".gnupg"],
-        ["Library", "Keychains"],
-        ["Documents"],
-        ["Desktop"],
-        ["Pictures"],
-        ["Library", "Mail"],
-        ["Library", "Messages"],
-        ["Library", "CloudStorage"],
-        ["Library", "Mobile Documents"],
-    ]
+    /// Read from the guard's list, so the two cannot drift apart.
+    public static let homeRelative: [[String]] = GuardDenylist.userData.map {
+        $0.split(separator: "/").map(String.init)
+    }
+
+    /// Whether `url` is, or lies inside, a folder Lint Trap keeps for itself.
+    public static func isOwnData(_ url: URL, home: URL) -> Bool {
+        let path = url.standardizedFileURL.path.lowercased()
+        return GuardDenylist.ownData.contains { own in
+            let root = home.appendingPathComponent(own).standardizedFileURL.path.lowercased()
+            return path == root || path.hasPrefix(root + "/")
+        }
+    }
 
     /// Directory names denied wherever they appear.
     public static let anywhere: [String] = [".git"]

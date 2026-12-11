@@ -122,18 +122,12 @@ import Testing
             match: ["Library/Application Support/Adobe/Common/Media Cache Files/clip.cfa", "Library/Application Support/Adobe/Common/Media Cache/db"],
             expected: ["Library/Application Support/Adobe/Common/Media Cache Files", "Library/Application Support/Adobe/Common/Media Cache"],
             nonMatch: ["Library/Application Support/Adobe/Common/Team Projects Cache/project", "Library/Application Support/Adobe/Premiere Pro/prefs"]),
-        // Cloud
-        PathsCase(
-            id: "dropbox.cache",
-            match: ["Dropbox/.dropbox.cache/2026-01-01/file"],
-            expected: ["Dropbox/.dropbox.cache/2026-01-01"],
-            nonMatch: ["Dropbox/Shared/file", "Dropbox/.dropbox.cache.old/file"]),
         // System
         PathsCase(
             id: "system.user-logs",
             match: ["Library/Logs/DiagnosticReports/app.ips", "Library/Logs/ExampleApp/app.log"],
             expected: ["Library/Logs/DiagnosticReports", "Library/Logs/ExampleApp"],
-            nonMatch: ["Library/LogsArchive/app.log", "Library/Logs/.hidden"]),
+            nonMatch: ["Library/LogsArchive/app.log", "Library/Logs/.hidden", "Library/Logs/LintTrap/actions.jsonl"]),
         PathsCase(
             id: "system.trash",
             match: [".Trash/old.dmg"],
@@ -182,6 +176,48 @@ import Testing
         let categories: Set<RuleCategory> = [.ai, .containers, .apps, .browsers, .design, .cloud, .system]
         let untested = catalog.rules.filter { categories.contains($0.category) && !ids.contains($0.id) && $0.id != "docker.build-cache" && $0.detect.kind != .downloads }
         #expect(untested.isEmpty, "rules without a fixture: \(untested.map(\.id))")
+    }
+
+    /// Every location a bundled paths rule names must pass the guard the app ships with, in a
+    /// home that has the protected folders. A rule the guard always refuses is a dead rule.
+    @Test func everyBundledPathsRuleIsAllowedByTheStandardGuard() throws {
+        let catalog = try RuleCatalog.load(from: RuleFixtures.repoRulesDirectory)
+        let fake = try FakeHome()
+        for entry in GuardDenylist.standard.subtrees {
+            try fake.dir(fake.h(entry))
+        }
+        var checked = 0
+        for rule in catalog.rules where rule.detect.kind == .paths {
+            for text in rule.detect.paths ?? [] {
+                let pattern = try #require(PathPattern(text), "\(rule.id): \(text)")
+                let names = pattern.components.map { $0.replacingOccurrences(of: "*", with: "sample").replacingOccurrences(of: "?", with: "s") }
+                for (component, name) in zip(pattern.components, names) {
+                    #expect(PathPattern.matches(component, name), "\(rule.id): cannot build a sample for \(component)")
+                }
+                let path = try fake.dir(fake.h(names.joined(separator: "/")))
+                let decision = fake.decide(path, rule, kind: .directory)
+                #expect(decision.reason == nil, "\(rule.id): \(text) is refused as \(String(describing: decision.reason))")
+                checked += 1
+            }
+        }
+        #expect(checked > 30)
+    }
+
+    @Test func lintTrapsOwnLogAndDataAreProtected() throws {
+        let fake = try FakeHome()
+        let logs = try rule("system.user-logs")
+        let own = fake.decide(try fake.dir(fake.h("Library/Logs/LintTrap")), logs, kind: .directory)
+        #expect(own.reason == .denylisted)
+        let other = fake.decide(try fake.dir(fake.h("Library/Logs/ExampleApp")), logs, kind: .directory)
+        #expect(other.reason == nil)
+        #expect(ProtectedPaths.homeRelative.count == GuardDenylist.userData.count)
+    }
+
+    @Test func homebrewCacheIsAPlainDeleteAndTheSheetIsHonestAboutCommands() throws {
+        let brew = try rule("homebrew.cache")
+        #expect(brew.remove.kind == .delete)
+        #expect(CleanUpText.scopeNote(hasCommand: true).contains("its tool decides"))
+        #expect(CleanUpText.scopeNote(hasCommand: false) == "Only what is listed here is touched.")
     }
 
     @Test func browserRulesStayInCacheFolders() throws {

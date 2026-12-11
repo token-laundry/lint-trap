@@ -101,7 +101,8 @@ public struct RuleEngine: RuleMatching {
         var items: [Item] = []
         for text in rule.detect.paths ?? [] {
             guard let pattern = PathPattern(text) else { continue }
-            for url in await expand(pattern, tree: tree) where !ignore.ignores(url, home: home) {
+            for url in await expand(pattern, tree: tree)
+            where !ignore.ignores(url, home: home) && !ProtectedPaths.isOwnData(url, home: home) {
                 if let item = await item(at: url, tree: tree) { items.append(item) }
             }
         }

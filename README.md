@@ -36,7 +36,7 @@ The screenshots show the app's built-in sample data, not a real disk.
 
 - **A plain answer about your disk.** Healthy, Tight or Critical, with free space, a forecast of when it fills up, what grew most this week, and the SMART status of the internal disk.
 - **Findings you can understand.** A scan matches your home folder against a catalog of rules: build and package caches, AI model weights, container data, browser and app caches, old installers, stale project folders, leftovers of removed apps. Every finding says why it is there, how it comes back, and the exact paths or command that would run.
-- **Two honest tiers.** Safe comes back by itself. Review comes back at a cost, such as a download or a rebuild.
+- **Two honest tiers.** Safe holds nothing of yours and comes back by itself the next time it is needed, which can mean a download. Review costs you something: a long download or rebuild, a setup step, or files you may still want.
 - **A map of the rest.** Explore shows the home folder as a treemap next to an outline sorted by size.
 - **A record of everything.** History keeps free space over time and a log of every action, with Put Back for what went to the Trash.
 - **A gauge in the menu bar**, and a notification when the disk gets tight, if you want one.
@@ -121,7 +121,7 @@ linttrap clean --rule <id> --yes   # carry out the plan for the named rules
 - Nothing is removed without an explicit click on a sheet that lists exact paths, commands and sizes. That sheet holds the only destructive button in the app.
 - Safe findings are pre-selected. Review findings never are. Findings that lose data for good carry a warning, and the sheet keeps its button disabled until you tick "I understand this cannot be undone".
 - Review items go to the Trash or through the owning tool's own command, so most can be put back.
-- A guard checks every action right before it runs: the path must be inside your home folder and inside a root the rule declares, symlinks are not followed, and the item must be the one the scan saw. `~/Documents`, `~/Desktop`, `~/Pictures`, `~/.ssh`, `~/.gnupg`, Keychains, Mail, Messages, cloud-synced folders, `.git` folders and anything git tracks are refused whatever a rule says.
+- A guard checks every action right before it runs: a path must be inside your home folder and inside a root the rule declares, symlinks are not followed, and the item must be the one the scan saw. A command rule runs the owning tool exactly as the sheet shows it, and that tool decides what it removes. `~/Documents`, `~/Desktop`, `~/Pictures`, `~/.ssh`, `~/.gnupg`, Keychains, Mail, Messages, cloud-synced folders, Lint Trap's own log and settings, `.git` folders and anything git tracks are refused whatever a rule says.
 - If the rule catalog or the ignore list cannot be read, cleanup refuses to run.
 - Every action is written to `~/Library/Logs/LintTrap/actions.jsonl`.
 - "Never suggest this" on a finding adds its rule to `~/Library/Application Support/LintTrap/ignore.json`.
@@ -148,7 +148,7 @@ A rule is one JSON file. No Swift is needed for a rule that matches fixed paths.
    }
    ```
 
-3. Pick the tier honestly. Safe only when the data regenerates by itself and holds no user state. Review when it costs a download, a rebuild or a setup step, with removal by `trash` or the owning tool's command. If something is gone for good, add a `dataLoss` sentence that says what.
+3. Pick the tier honestly. Safe only when the data holds no user state and comes back by itself when it is next needed. Review when getting it back takes a long download or rebuild, a setup step or a decision, with removal by `trash` or the owning tool's command. A Safe rule does not run a command that removes more than the folder it names. If something is gone for good, add a `dataLoss` sentence that says what.
 4. Verify the path on a real Mac. Do not add a path from memory.
 5. Add a fixture test for a match and for a non-match in `Tests/LintTrapKitTests`, next to the existing catalog tests. Tests only ever touch a temporary directory they created.
 6. `swift test` validates the whole catalog. One invalid file fails it.
