@@ -7,6 +7,8 @@ struct LintTrapApp: App {
     @State private var model = AppModel.forLaunch()
     /// Onboarding sheet state. Start with `--show-onboarding` to open it even after it was shown.
     @State private var onboarding = OnboardingModel()
+    /// Background work behind the menu bar item: health checks, the daily quick scan, notifications.
+    @State private var menuBar = MenuBarController()
 
     var body: some Scene {
         Window("Lint Trap", id: "main") {
@@ -23,6 +25,9 @@ struct LintTrapApp: App {
             SettingsView()
                 .environment(model)
                 .environment(onboarding)
+                .environment(menuBar)
         }
+
+        MenuBarScene(model: model, controller: menuBar)
     }
 }
