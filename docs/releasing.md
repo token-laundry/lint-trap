@@ -90,6 +90,8 @@ Ad hoc signing proves nothing about who built the app. Two things compensate:
 
 Every PR and every push to `main` uploads the built app as a workflow artifact (kept 14 days). It is not a release and has no tag. For a wider test round, mark the release PR with a `Release-As: X.Y.Z-rc.1` commit footer to cut a prerelease.
 
+To test the packaging itself, `make release-local` runs the same script as the release workflow (`scripts/release-build.sh`) and writes the zip, the dmg, the CLI binary and `SHA256SUMS` to `build/dist`. It does not attest or publish anything.
+
 ### Hotfix
 
 Same flow. `fix:` PR into `main`, merge the release PR. There is no separate hotfix branch because there is no second line of development.
