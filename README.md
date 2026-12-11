@@ -19,7 +19,7 @@ Status: pre-release. The app is signed ad hoc and not notarized by Apple, so a d
 
 - Delete anything without your click on a sheet that lists the exact items.
 - Ask for an admin password, install a helper or run anything as root.
-- Use the network, apart from an optional version check that is off by default. No analytics, no telemetry.
+- Use the network. An optional version check is planned and will be off by default. No analytics, no telemetry.
 - Clean on a schedule, "optimize" memory, or show alarming counters.
 
 ## Install

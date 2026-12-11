@@ -85,7 +85,7 @@ Honest note: if all you want is free cleanup today, `brew install mole` does it.
 ## 3. Principles
 
 1. Nothing is deleted without an explicit click on a screen that lists exact paths and sizes.
-2. No network, except one optional GitHub Releases version check.
+2. No network, except one optional GitHub Releases version check. The check is not built yet, so the app makes no network request at all today.
 3. No root, no privileged helper, no kernel or system extension. User-domain only.
 4. Zero third-party dependencies. An app with Full Disk Access should be small enough to audit.
 5. When unsure, show and do not recommend.
@@ -102,7 +102,7 @@ Honest note: if all you want is free cleanup today, `brew install mole` does it.
 | Dependencies | None | Principle 4 |
 | Rule format | JSON, one file per rule, bundled, validated in CI | No YAML parser dependency |
 | Storage | `~/Library/Application Support/LintTrap/`: `history.jsonl`, `settings.json`, `ignore.json`, `background.json` (when the daily quick scan last ran and which notifications were already sent). Log in `~/Library/Logs/LintTrap/actions.jsonl` | Plain files, no database |
-| Updates | Version check against GitHub Releases, link to release. No Sparkle in v1 | Fewer moving parts. `brew upgrade` covers it |
+| Updates | Version check against GitHub Releases, link to release. No Sparkle in v1. Not built yet: Settings has no switch for it until the check exists, and `settings.json` keeps the `versionCheckEnabled` key so older files still load | Fewer moving parts. `brew upgrade` covers it. A switch that does nothing is worse than no switch |
 | Releases | Built and published by GitHub Actions from `main`, see [releasing.md](releasing.md) | No release is ever built on a laptop |
 | Icon | Dryer drum: the door ring doubles as the disk usage gauge, same shape in the menu bar | One mark for the app and the live indicator |
 | License | Apache-2.0 with a `NOTICE` file | The Token Laundry default. No code is copied from GPL projects |
@@ -150,7 +150,7 @@ Shown next to it:
 |---|---|---|---|
 | **Safe** | Regenerates by itself, no user state. Caches, build output, updater leftovers, logs | Pre-selected | Permanent (owner tool's command if one exists) |
 | **Review** | Comes back with a cost: re-download, rebuild, re-pull. Models, images, stale `node_modules`, simulators, old installers, aerial videos | Not selected | Trash, or owner tool's command |
-| **Manual** | User data. Large and old files | Never recommended. Explorer only | Trash |
+| **Manual** | User data. Large and old files | Never recommended. Explorer only, one item at a time, see Explore in section 10 | Trash |
 
 Every item shows: size, last used, why it is in this tier, how it comes back, exact path or command.
 
@@ -242,6 +242,12 @@ Paths marked from memory must be verified during implementation before the rule 
 
 One window, sidebar with four sections, plus a menu bar item. Standard macOS look, no custom chrome.
 
+Window and layout, with the numbers in `Sources/LintTrapApp/Components/Layout.swift`:
+
+- The main window is at least 900 by 600 points, toolbar included. Explore needs that width for the treemap next to the outline, and both sheets fit inside that height.
+- Every screen puts its content in one column that is at most 1200 points wide, centered in the window, with the same padding. Bars that span the window (filter bar, footer) keep their background edge to edge and their content in that column. Explore uses the whole width, because a treemap gains from every point. Its outline takes about 30% of the width, between 280 and 460 points.
+- The confirmation sheet takes about two thirds of the window, between 520 by 420 and 900 by 800 points, so a larger window lists more actions without scrolling.
+
 ### Overview
 
 ```
@@ -280,10 +286,12 @@ Grouped list, Safe first. Each row: checkbox, name, size, last used, tier badge.
 | [ ] Aerial wallpaper videos     56.0 GB   Review  3 months   |
 | [ ] Docker build cache          22.4 GB   Review             |
 +--------------------------------------------------------------+
-| Selected 15.7 GB (2 items)              [Review 2 actions]   |
+| 2 findings selected, 15.7 GB            [Review 2 actions]   |
 ```
 
-"Review N actions" opens a confirmation sheet listing every path and command with its method (Delete / Trash / Command). The only destructive button is on that sheet. After it runs: a result list per item with failures, and two separate totals, "freed now" and "in Trash, freed when you empty it", measured from the volume's free space before and after, not summed from estimates. Per-row "Never suggest this" writes to `ignore.json`.
+The footer counts findings and the button counts actions. A finding with several paths gets one action per path, so when the two numbers differ a line under the total says so.
+
+"Review N actions" opens a confirmation sheet listing every path and command with its method (Delete / Trash / Command). Actions that lose data are listed first, so their warning is in view next to the checkbox without scrolling. The only destructive button is on that sheet. After it runs: a result list per item with failures, and two separate totals, "freed now" and "in Trash, freed when you empty it", measured from the volume's free space before and after, not summed from estimates. Per-row "Never suggest this" writes to `ignore.json`.
 
 A tier filter (All / Safe / Review) narrows the list. Findings the filter hides are not part of the running total and never reach a plan, so the sheet only lists what was on screen. The sheet stays up for the run and then shows the results. Its destructive button is never the default button.
 
@@ -294,15 +302,16 @@ Two synchronized panes over the full scan: a squarified treemap on the left and 
 - Treemap drawn with SwiftUI `Canvas`, two levels deep from the current folder, items under 0.5% of the view merged into "other". Click drills in, breadcrumb goes back.
 - Color encodes one thing only: Safe rule match, Review rule match, or neutral.
 - Actions on a selection: Quick Look, Reveal in Finder, Move to Trash (with the same confirmation sheet). Rule matches link to their Clean up row.
+- Move to Trash is the Manual tier in practice. The selected item becomes a plan with one Trash action and goes the same way as every cleanup: the confirmation sheet, then the executor, the guard and the action log, so it shows up in History with Put Back. No catalog rule covers a manual pick, so the run gets one rule of its own (`explore.manual-trash`, tier Manual, removal Trash only) whose roots are exactly the paths of that plan (`ManualTrash` in `LintTrapKit/Clean`). The guard itself is unchanged and still refuses anything outside home, on the denylist (so nothing in `~/Documents`, `~/Desktop` or `~/Pictures`), behind a symlink, changed since the scan, holding a `.git` entry, tracked by git, or owned by a running app, and any method but Trash. The button is enabled only for a selected item that is on disk, and never in fake data mode.
 - Default root is the home folder. The volume root is available but system folders are view-only.
 
 ### History
 
-Free space over time (Swift Charts), stacked area by category, and the action log. Entries that went to Trash and are still there get a Restore button (Finder "Put Back" semantics via the recorded original path). Permanent deletions are listed without it.
+Free space over time (Swift Charts), stacked area by category, and the action log. One range control above both charts drives both. Every row of the log shows a size, struck through when the action failed or was refused. Day headers all carry the date, led by Today or Yesterday for those two days. Entries that went to Trash and are still there get a Restore button (Finder "Put Back" semantics via the recorded original path). Permanent deletions are listed without it.
 
 ### Menu bar
 
-Small ring gauge. Popover: state, free space, reclaimable Safe total, top grower, "Open Lint Trap". No cleaning from the menu bar. The ring fills with the used share of the disk and turns orange when Tight and red when Critical. "Open at login" in Settings registers the app as a login item through `SMAppService`, off by default.
+Small ring gauge. Popover: state, free space, reclaimable Safe total, top grower (wraps to a second line when the name is long), "Open Lint Trap". No cleaning from the menu bar. The ring fills with the used share of the disk and turns orange when Tight and red when Critical. "Open at login" in Settings registers the app as a login item through `SMAppService`, off by default.
 
 ### Notifications
 
@@ -315,7 +324,7 @@ A check runs every 15 minutes while the app is open. Once a day it also runs a q
 
 ### Onboarding
 
-Three steps: what it does and does not do, Full Disk Access (deep link to the settings pane, live check), first scan.
+Three steps: what it does and does not do, Full Disk Access (deep link to the settings pane, live check), first scan. The sheet has one size that fits the smallest window, and every list in it uses the same row with a symbol in front.
 
 ## 11. CLI
 
