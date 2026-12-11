@@ -7,5 +7,6 @@
   "remove": { "kind": "delete" },
   "why": "Files you already moved to the Trash on the startup disk.",
   "restore": "Not possible. Emptying the Trash removes these files for good.",
+  "dataLoss": "Every file in the Trash is deleted for good and can no longer be put back.",
   "minSize": "100MB"
 }
