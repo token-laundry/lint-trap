@@ -29,6 +29,14 @@ import Testing
             expected: ["Library/Caches/com.example.app.ShipIt"],
             nonMatch: ["Library/Caches/com.example.app/update.zip", "Library/Caches/ShipIt.old/update.zip"]),
         PathsCase(
+            id: "claude.vm-image",
+            match: ["Library/Application Support/Claude/vm_bundles/claudevm.bundle/rootfs.img", "Library/Application Support/Claude/vm_bundles/claudevm.bundle/.rootfs.img.origin", "Library/Application Support/Claude/vm_bundles/claudevm.bundle/vmlinuz"],
+            expected: ["Library/Application Support/Claude/vm_bundles/claudevm.bundle/.rootfs.img.origin", "Library/Application Support/Claude/vm_bundles/claudevm.bundle/rootfs.img", "Library/Application Support/Claude/vm_bundles/claudevm.bundle/vmlinuz"],
+            nonMatch: [
+                "Library/Application Support/Claude/vm_bundles/claudevm.bundle/sessiondata.img", "Library/Application Support/Claude/vm_bundles/claudevm.bundle/machineIdentifier", "Library/Application Support/Claude/vm_bundles/claudevm.bundle/macAddress", "Library/Application Support/Claude/vm_bundles/claudevm.bundle/efivars.fd",
+                "Library/Application Support/Claude/vm_bundles/warm/state", "Library/Application Support/Claude/config.json",
+            ]),
+        PathsCase(
             id: "huggingface.xet-cache",
             match: [".cache/huggingface/xet/shard"],
             expected: [".cache/huggingface/xet"],
