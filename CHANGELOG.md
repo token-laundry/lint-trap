@@ -1,0 +1,35 @@
+# Changelog
+
+## 0.1.0 (2026-12-11)
+
+
+### Features
+
+* **app:** app icon and menu bar glyph ([#45](https://github.com/token-laundry/lint-trap/issues/45)) ([2e11204](https://github.com/token-laundry/lint-trap/commit/2e112049e1e520be48b0adefcc5c0167ec0f243f))
+* **app:** app shell, navigation, settings and fake data mode ([#27](https://github.com/token-laundry/lint-trap/issues/27)) ([59f8d00](https://github.com/token-laundry/lint-trap/commit/59f8d00ac397333f7f07bbced03b207542883b20))
+* **app:** Clean up screen, confirmation sheet and results ([#48](https://github.com/token-laundry/lint-trap/issues/48)) ([9f5fac2](https://github.com/token-laundry/lint-trap/commit/9f5fac2c6c4acd44fca3b9a581d63f86369be0c4))
+* **app:** color Explore tiles and outline rows by top level folder ([#52](https://github.com/token-laundry/lint-trap/issues/52)) ([c1038af](https://github.com/token-laundry/lint-trap/commit/c1038af2f532f13f19e0a24e60c9a4ff3af297eb))
+* **app:** Explore screen with squarified treemap and outline ([#37](https://github.com/token-laundry/lint-trap/issues/37)) ([f86f2f5](https://github.com/token-laundry/lint-trap/commit/f86f2f5be12a77621f82a8aa1baf4fb3207871ec))
+* **app:** history screen with free space charts, action log and restore ([#47](https://github.com/token-laundry/lint-trap/issues/47)) ([6296cc1](https://github.com/token-laundry/lint-trap/commit/6296cc15aa5d92a61504fb4c3081eadfab9853f1))
+* **app:** menu bar item, notifications and background quick scan ([#41](https://github.com/token-laundry/lint-trap/issues/41)) ([a347dee](https://github.com/token-laundry/lint-trap/commit/a347dee549338a7f30e80ab0e89dcf78f2af9d2e))
+* **app:** onboarding and Full Disk Access check ([#35](https://github.com/token-laundry/lint-trap/issues/35)) ([fb632b7](https://github.com/token-laundry/lint-trap/commit/fb632b7c36265f6da0d462eab264bd5c1f202cce))
+* **app:** overview screen with usage bar, reclaim cards and disk health ([#34](https://github.com/token-laundry/lint-trap/issues/34)) ([10b1baa](https://github.com/token-laundry/lint-trap/commit/10b1baa56417f23a061ce09106b0837754a047a1))
+* **clean:** executor, action log and restore ([#42](https://github.com/token-laundry/lint-trap/issues/42)) ([3b170a7](https://github.com/token-laundry/lint-trap/commit/3b170a77200513d2d828a49acc6a6fa1d975b7a4))
+* **clean:** guard that validates every delete target ([#30](https://github.com/token-laundry/lint-trap/issues/30)) ([c206224](https://github.com/token-laundry/lint-trap/commit/c20622409fa2293c2188194fc8bbfc9656748d10))
+* **cli:** status, scan, rules and clean commands ([#49](https://github.com/token-laundry/lint-trap/issues/49)) ([6674ffa](https://github.com/token-laundry/lint-trap/commit/6674ffa85f103d2795ce0ca1dfb96f1f601c898f))
+* **health:** volume state, SMART status, history and forecast ([#26](https://github.com/token-laundry/lint-trap/issues/26)) ([1c73694](https://github.com/token-laundry/lint-trap/commit/1c73694dcea7318669212fe38be7568944508588))
+* **rules:** add dataLoss field for rules that lose data ([#39](https://github.com/token-laundry/lint-trap/issues/39)) ([d383aca](https://github.com/token-laundry/lint-trap/commit/d383acafcfc374d72da8e28af63c9854336ffd79))
+* **rules:** add developer cache rules for languages and Xcode ([#33](https://github.com/token-laundry/lint-trap/issues/33)) ([01749f5](https://github.com/token-laundry/lint-trap/commit/01749f5ed150f4f96f0a3a768ab76431fe6b915e))
+* **rules:** catalog for AI tools, containers, apps, browsers, design, cloud and system ([#36](https://github.com/token-laundry/lint-trap/issues/36)) ([cb255ed](https://github.com/token-laundry/lint-trap/commit/cb255edc7329ebf0c878afb4be4731c17edd245a))
+* **rules:** orphan matcher for leftovers of removed apps ([#43](https://github.com/token-laundry/lint-trap/issues/43)) ([2f8abe1](https://github.com/token-laundry/lint-trap/commit/2f8abe112c5ab99c3ea5706e80af3adc21177bf0))
+* **rules:** project artifact and downloads matchers ([#44](https://github.com/token-laundry/lint-trap/issues/44)) ([05f7eba](https://github.com/token-laundry/lint-trap/commit/05f7ebabae6dac6dd6f6289798536773f558718a))
+* **rules:** rule model, catalog loading, validation and path matchers ([#29](https://github.com/token-laundry/lint-trap/issues/29)) ([cdfc3d1](https://github.com/token-laundry/lint-trap/commit/cdfc3d136bc43e2ee15dc5118b275a52c63c2db3))
+* **scan:** fast parallel scanner and size tree ([#28](https://github.com/token-laundry/lint-trap/issues/28)) ([8d9380c](https://github.com/token-laundry/lint-trap/commit/8d9380c8761ca76e09488ab2be636acc0d685067))
+
+
+### Fixes
+
+* **app:** layout and polish fixes from the UI review ([#54](https://github.com/token-laundry/lint-trap/issues/54)) ([39af3b6](https://github.com/token-laundry/lint-trap/commit/39af3b64d4d93b443106538f0718b834bee2436a))
+* **app:** use two columns on the Overview screen in wide windows ([#50](https://github.com/token-laundry/lint-trap/issues/50)) ([616403e](https://github.com/token-laundry/lint-trap/commit/616403ec28f30c75879bbf3766e58222352ca1ac))
+* **clean:** stop the guard refusing everything that shares a parent with a protected folder ([#53](https://github.com/token-laundry/lint-trap/issues/53)) ([a044ebd](https://github.com/token-laundry/lint-trap/commit/a044ebdd3d9ca9c3c6e44d2f8e809e89745e773c))
+* **release:** start at 0.1.0 instead of the release-please default 1.0.0 ([#58](https://github.com/token-laundry/lint-trap/issues/58)) ([3991242](https://github.com/token-laundry/lint-trap/commit/3991242036425175e2695d10f1802f63f0434f2e))
