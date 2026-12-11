@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.2.0](https://github.com/token-laundry/lint-trap/compare/v0.1.0...v0.2.0) (2026-12-11)
+
+
+### Features
+
+* **app:** add Quit to the menu bar popover ([#63](https://github.com/token-laundry/lint-trap/issues/63)) ([de000bf](https://github.com/token-laundry/lint-trap/commit/de000bf0de808731bd84d8842c325525814b60bc))
+* **app:** show on the Clean up list what cannot be cleaned right now ([#72](https://github.com/token-laundry/lint-trap/issues/72)) ([fc3ecc9](https://github.com/token-laundry/lint-trap/commit/fc3ecc93ae28b616acc1a49afc2c5191c16e0ca3))
+* **app:** show rules the scan could not check and leave unplannable findings out of the totals ([#73](https://github.com/token-laundry/lint-trap/issues/73)) ([8b3071a](https://github.com/token-laundry/lint-trap/commit/8b3071a7374d26d8751ee90c8cd2d12a0adb9b6c))
+* **rules:** offer the Claude desktop VM image for cleanup ([#80](https://github.com/token-laundry/lint-trap/issues/80)) ([fe15b52](https://github.com/token-laundry/lint-trap/commit/fe15b52cdacf836de8e131eb769c74b1ad2154e7))
+* **rules:** unavailable simulators and Xcode device support files ([#79](https://github.com/token-laundry/lint-trap/issues/79)) ([d681426](https://github.com/token-laundry/lint-trap/commit/d681426dc34c1d1841b59a04889848923af6d658))
+
+
+### Fixes
+
+* **app:** group the confirmation sheet by what happens and name the destructive button ([#74](https://github.com/token-laundry/lint-trap/issues/74)) ([0b4947f](https://github.com/token-laundry/lint-trap/commit/0b4947f3d005f1c11e74a017ee102b7fbfbb8b2d))
+* **app:** read free space again after a cleanup and give the scan indicator room ([#60](https://github.com/token-laundry/lint-trap/issues/60)) ([72a3ac7](https://github.com/token-laundry/lint-trap/commit/72a3ac780c9a3112b1421091452c48457de29371))
+* **app:** scan again after a cleanup and refuse to plan from a scan older than a day ([#71](https://github.com/token-laundry/lint-trap/issues/71)) ([5ff5e69](https://github.com/token-laundry/lint-trap/commit/5ff5e694644c4e46ecc5e61156a803e4ea7d9b26))
+* **clean:** re-check identity before a Trash move and glob as strictly as the matcher ([#76](https://github.com/token-laundry/lint-trap/issues/76)) ([d0cdd50](https://github.com/token-laundry/lint-trap/commit/d0cdd50544a899bf2ea3aa6655cfc7cae3c82d6f))
+* **cli:** add clean --full, explain protected folders in Explore and match the design to what ships ([#77](https://github.com/token-laundry/lint-trap/issues/77)) ([178514c](https://github.com/token-laundry/lint-trap/commit/178514cbf71b1621c1895b9d64999a568f7e4e6d))
+* **rules:** protect the action log, drop the brew command from Safe and unify the protected lists ([#62](https://github.com/token-laundry/lint-trap/issues/62)) ([748169a](https://github.com/token-laundry/lint-trap/commit/748169ab4dc5828e004721bff7c3487a5c73a8d9))
+* **rules:** put the Go module cache in the Safe tier like the other download caches ([#78](https://github.com/token-laundry/lint-trap/issues/78)) ([7fb405b](https://github.com/token-laundry/lint-trap/commit/7fb405bdcf27f960f2a10781fb1fb11e6e4bd7ba))
+* **rules:** remove only the provider plugins from a Terraform working directory ([#70](https://github.com/token-laundry/lint-trap/issues/70)) ([0f1a442](https://github.com/token-laundry/lint-trap/commit/0f1a44287f84421e621cc82ef77fff7b6bc7b02d))
+
 ## 0.1.0 (2026-12-11)
 
 
