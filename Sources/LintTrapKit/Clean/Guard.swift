@@ -310,11 +310,16 @@ public struct Guard: Sendable {
 
 /// Works out which application a path under `~/Library` belongs to.
 enum AppOwnership {
+    /// Folders under `~/Library` whose children are named after a developer tool, such as
+    /// `Developer/Xcode`. They count for ownership only, not as app data an orphan rule may cover.
+    static let developerToolDirectories = ["developer"]
+
     /// The components that may name the owner: the one or two below an app data directory.
     /// Empty when the path is not app data.
     static func ownerTokens(_ relative: [String]) -> [String] {
         guard relative.count >= 3, relative[0].lowercased() == "library",
             Guard.appDataDirectories.contains(relative[1].lowercased())
+                || developerToolDirectories.contains(relative[1].lowercased())
         else { return [] }
         return relative[2..<min(4, relative.count)].map { $0.lowercased() }
     }

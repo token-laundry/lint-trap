@@ -49,6 +49,48 @@ import Testing
         #expect(model.canReview)
     }
 
+    @Test func findingOfARunningAppIsShownButNeitherCountedNorPlanned() async {
+        let cleaner = CleanUpRecordingCleaner()
+        let blockedFinding = F.finding("chat", bytes: 900)
+        let free = F.finding("cache", bytes: 100)
+        let model = model([blockedFinding, free], cleaner: cleaner)
+        #expect(model.totals.bytes == 1000)
+
+        let running = CleanUpRunningApps()
+        running.apps = [RunningApp(bundleID: "com.example.chat", name: "Chat")]
+        model.blockers = CleanUpBlockers(home: F.home, planBuilder: F.builder, runningApps: { running.apps })
+        #expect(model.blocker(for: blockedFinding) == "Chat is running. Quit it to clean this.")
+        #expect(model.blocker(for: free) == nil)
+        #expect(model.totals.bytes == 100, "a blocked finding is not in the total")
+        #expect(model.selectedFindings.map(\.id) == ["cache"])
+
+        model.review()
+        #expect(model.confirmation?.rows.map(\.findingID) == ["cache"])
+        model.cancelReview()
+
+        // Quit the app: the next look finds nothing in the way.
+        running.apps = []
+        model.refreshBlockers()
+        #expect(model.blocker(for: blockedFinding) == nil)
+        #expect(model.totals.bytes == 1000)
+    }
+
+    @Test func findingWhoseToolIsMissingIsBlocked() {
+        let command = F.finding("tool-cache", remove: Removal(kind: .command, command: ["tool", "clean"]))
+        let blockers = CleanUpBlockers(
+            home: F.home, planBuilder: ExecutorPlanBuilder(isToolInstalled: { _ in false }), runningApps: { [] })
+        #expect(blockers.reason(for: command) == "The tool that cleans this was not found on this Mac.")
+        let present = CleanUpBlockers(
+            home: F.home, planBuilder: ExecutorPlanBuilder(isToolInstalled: { _ in true }), runningApps: { [] })
+        #expect(present.reason(for: command) == nil)
+    }
+
+    @Test func xcodeOwnsItsDeveloperData() {
+        let tokens = AppOwnership.ownerTokens(["Library", "Developer", "Xcode", "DerivedData"])
+        #expect(AppOwnership.owns(RunningApp(bundleID: "com.apple.dt.Xcode", name: "Xcode"), tokens: tokens))
+        #expect(!AppOwnership.owns(RunningApp(bundleID: "com.apple.Safari", name: "Safari"), tokens: tokens))
+    }
+
     @Test func tellsItsOwnerWhenARunEndsSoFreeSpaceCanBeReadAgain() async {
         let cleaner = CleanUpRecordingCleaner()
         let model = model([F.finding("cache")], cleaner: cleaner)

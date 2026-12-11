@@ -95,6 +95,10 @@ public struct ProcessCommandRunner: CommandRunning {
         "/usr/sbin",
         "/sbin",
     ].map { URL(fileURLWithPath: $0, isDirectory: true) }
+        // Where per-user installers put tools: uv and pipx, rustup, Go.
+        + [".local/bin", ".cargo/bin", "go/bin"].map {
+            FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent($0, isDirectory: true)
+        }
 
     public let searchDirectories: [URL]
 

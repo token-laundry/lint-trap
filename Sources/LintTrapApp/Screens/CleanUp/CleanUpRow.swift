@@ -9,6 +9,8 @@ struct CleanUpRow: View {
     @Binding var isSelected: Bool
     @Binding var isExpanded: Bool
     let onIgnore: () -> Void
+    /// Why this finding cannot be cleaned right now, or nil.
+    var blocker: String? = nil
 
     /// Paths listed in an open row. The confirmation sheet always lists every one.
     private static let shownPathLimit = 40
@@ -50,7 +52,8 @@ struct CleanUpRow: View {
                 .toggleStyle(.checkbox)
                 .labelsHidden()
                 .accessibilityLabel("Select \(title)")
-                .accessibilityValue(isSelected ? "selected" : "not selected")
+                .accessibilityValue(blocker != nil ? "cannot be cleaned now" : isSelected ? "selected" : "not selected")
+                .disabled(blocker != nil)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
@@ -58,6 +61,13 @@ struct CleanUpRow: View {
                     .truncationMode(.tail)
                     .help(title)
                 HStack(spacing: 8) {
+                    if let blocker {
+                        Label(blocker, systemImage: "pause.circle")
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(.orange)
+                            .lineLimit(1)
+                            .help(blocker)
+                    }
                     if finding.dataLoss != nil {
                         Label(CleanUpText.dataLossLabel, systemImage: "exclamationmark.triangle.fill")
                             .font(.caption.weight(.medium))

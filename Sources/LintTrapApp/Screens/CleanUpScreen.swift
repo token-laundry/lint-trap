@@ -16,7 +16,7 @@ struct CleanUpScreen: View {
 
     var body: some View {
         let cleanUp = model.cleanUp
-        Group {
+        return Group {
             if !cleanUp.findings.isEmpty {
                 content(cleanUp)
             } else if let reason = scanUnavailableReason(model) {
@@ -26,6 +26,11 @@ struct CleanUpScreen: View {
             } else {
                 unavailable("Nothing to clean up. The last scan found nothing the rules cover.")
             }
+        }
+        // Apps are started and quit while the list is open, so ask again when it comes back.
+        .onAppear { cleanUp.refreshBlockers() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            cleanUp.refreshBlockers()
         }
         .confirmationDialog(
             ignoreCandidate.map { "Never suggest \($0.rule.name)?" } ?? "",
@@ -102,7 +107,7 @@ struct CleanUpScreen: View {
                                     finding: finding,
                                     home: cleanUp.home,
                                     isSelected: Binding(
-                                        get: { cleanUp.isSelected(finding) },
+                                        get: { cleanUp.blocker(for: finding) == nil && cleanUp.isSelected(finding) },
                                         set: { cleanUp.setSelected(finding, $0) }
                                     ),
                                     isExpanded: Binding(
@@ -111,7 +116,8 @@ struct CleanUpScreen: View {
                                             if open { expanded.insert(finding.id) } else { expanded.remove(finding.id) }
                                         }
                                     ),
-                                    onIgnore: { ignoreCandidate = finding }
+                                    onIgnore: { ignoreCandidate = finding },
+                                    blocker: cleanUp.blocker(for: finding)
                                 )
                                 .contentColumn()
                                 .padding(.horizontal, Layout.contentPadding)

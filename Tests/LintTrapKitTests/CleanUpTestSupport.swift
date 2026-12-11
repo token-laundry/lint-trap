@@ -105,3 +105,8 @@ final class CleanUpIgnoreRecorder: @unchecked Sendable {
         lock.withLock { recorded.append(ruleID) }
     }
 }
+
+/// A list of running apps a test can change while a model holds on to it.
+final class CleanUpRunningApps: @unchecked Sendable {
+    var apps: [RunningApp] = []
+}

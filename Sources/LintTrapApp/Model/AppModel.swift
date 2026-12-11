@@ -113,6 +113,10 @@ final class AppModel {
             settingsError = "Could not read the settings file. Defaults are in use. \(error.localizedDescription)"
         }
 
+        if !isFakeData, services.cleaner != nil {
+            cleanUp.blockers = CleanUpBlockers(home: scanRoot, planBuilder: services.planBuilder)
+        }
+
         // Findings that were cleaned or ignored leave every screen, not only the Clean up list.
         cleanUp.onRunFinished = { [weak self] in
             guard let self else { return }
