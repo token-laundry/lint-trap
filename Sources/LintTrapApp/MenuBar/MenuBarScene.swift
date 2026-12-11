@@ -28,7 +28,7 @@ struct MenuBarScene: Scene {
     }
 }
 
-/// The gauge in the menu bar. The glyph is a placeholder until the app icon lands.
+/// The gauge in the menu bar, the same dryer drum as the app icon.
 private struct MenuBarGaugeLabel: View {
     let summary: MenuBarSummary?
 
@@ -43,13 +43,13 @@ private struct MenuBarGaugeLabel: View {
     }
 }
 
-/// Draws the ring for the menu bar. SwiftUI shapes do not render in a `MenuBarExtra` label,
-/// an image does.
+/// Draws the drum for the menu bar: the door ring is the gauge, the dots are the perforations.
+/// SwiftUI shapes do not render in a `MenuBarExtra` label, an image does.
 enum MenuBarGaugeImage {
     /// A ring whose arc fills clockwise from the top with the used share of the disk.
     /// Healthy is a template image that follows the menu bar color. Tight and Critical are
-    /// drawn in orange and red, and Critical also gets a center dot, so the state does not
-    /// depend on color alone.
+    /// drawn in orange and red, and Critical swaps the three perforations for one solid
+    /// center dot, so the state does not depend on color alone.
     static func make(fraction: Double, level: MenuBarSummary.Level) -> NSImage {
         let size = NSSize(width: 18, height: 18)
         let color: NSColor =
@@ -79,9 +79,15 @@ enum MenuBarGaugeImage {
                 color.setStroke()
                 arc.stroke()
             }
+            color.setFill()
             if level == .critical {
-                color.setFill()
                 NSBezierPath(ovalIn: NSRect(x: center.x - 2, y: center.y - 2, width: 4, height: 4)).fill()
+            } else {
+                for degrees in [90.0, 210.0, 330.0] {
+                    let angle = degrees * .pi / 180
+                    let hole = NSPoint(x: center.x + 2.4 * cos(angle), y: center.y + 2.4 * sin(angle))
+                    NSBezierPath(ovalIn: NSRect(x: hole.x - 0.9, y: hole.y - 0.9, width: 1.8, height: 1.8)).fill()
+                }
             }
             return true
         }

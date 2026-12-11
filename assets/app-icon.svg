@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Written by scripts/render-app-icon.swift. Do not edit by hand. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2A9DA6"/>
+      <stop offset="1" stop-color="#176F7E"/>
+    </linearGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="10" stdDeviation="11" flood-color="#000000" flood-opacity="0.3"/>
+    </filter>
+  </defs>
+  <rect x="100.00" y="100.00" width="824.00" height="824.00" rx="185.00" fill="url(#tile)" filter="url(#shadow)"/>
+  <circle cx="512.00" cy="512.00" r="272.00" fill="none" stroke="#F3FBFA" stroke-opacity="0.30" stroke-width="72.00"/>
+  <path d="M 512.00 240.00 A 272.00 272.00 0 1 1 265.89 627.81" fill="none" stroke="#F3FBFA" stroke-width="72.00" stroke-linecap="round"/>
+  <circle cx="512.00" cy="512.00" r="196.00" fill="#0C3F4C"/>
+  <circle cx="438.00" cy="640.17" r="15.00" fill="#23828E"/>
+  <circle cx="512.00" cy="640.17" r="15.00" fill="#23828E"/>
+  <circle cx="586.00" cy="640.17" r="15.00" fill="#23828E"/>
+  <circle cx="401.00" cy="576.08" r="15.00" fill="#23828E"/>
+  <circle cx="475.00" cy="576.08" r="15.00" fill="#23828E"/>
+  <circle cx="549.00" cy="576.08" r="15.00" fill="#23828E"/>
+  <circle cx="623.00" cy="576.08" r="15.00" fill="#23828E"/>
+  <circle cx="364.00" cy="512.00" r="15.00" fill="#23828E"/>
+  <circle cx="438.00" cy="512.00" r="15.00" fill="#23828E"/>
+  <circle cx="512.00" cy="512.00" r="15.00" fill="#23828E"/>
+  <circle cx="586.00" cy="512.00" r="15.00" fill="#23828E"/>
+  <circle cx="660.00" cy="512.00" r="15.00" fill="#23828E"/>
+  <circle cx="401.00" cy="447.92" r="15.00" fill="#23828E"/>
+  <circle cx="475.00" cy="447.92" r="15.00" fill="#23828E"/>
+  <circle cx="549.00" cy="447.92" r="15.00" fill="#23828E"/>
+  <circle cx="623.00" cy="447.92" r="15.00" fill="#23828E"/>
+  <circle cx="438.00" cy="383.83" r="15.00" fill="#23828E"/>
+  <circle cx="512.00" cy="383.83" r="15.00" fill="#23828E"/>
+  <circle cx="586.00" cy="383.83" r="15.00" fill="#23828E"/>
+</svg>
