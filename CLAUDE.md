@@ -41,6 +41,7 @@ Read [docs/design.md](docs/design.md) before changing anything. It defines the s
 | `Sources/LintTrapKit/Clean/` | Plans, the guard, the executor, the action log |
 | `Sources/LintTrapKit/Health/` | Volume info, SMART status, history, forecast |
 | `Sources/LintTrapKit/Resources/rules/` | The rule catalog, one JSON file per rule |
-| `Sources/linttrap/` | CLI |
+| `Sources/LintTrapKit/CLI/` | CLI argument parsing, commands and output |
+| `Sources/linttrap/` | CLI entry point |
 | `Sources/LintTrapApp/` | SwiftUI app |
 | `docs/` | Design and release process |
