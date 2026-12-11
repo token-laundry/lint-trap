@@ -111,12 +111,17 @@ struct MenuBarPopover: View {
                     .foregroundStyle(.secondary)
             }
             Divider()
-            Button("Open Lint Trap") {
-                openWindow(id: "main")
-                NSApp.activate(ignoringOtherApps: true)
+            HStack {
+                Button("Quit Lint Trap") { NSApp.terminate(nil) }
+                    .keyboardShortcut("q")
+                    .help("Quit Lint Trap and remove it from the menu bar")
+                Spacer()
+                Button("Open Lint Trap") {
+                    openWindow(id: "main")
+                    NSApp.activate(ignoringOtherApps: true)
+                }
+                .keyboardShortcut(.defaultAction)
             }
-            .keyboardShortcut(.defaultAction)
-            .frame(maxWidth: .infinity, alignment: .trailing)
         }
         .padding(16)
         .frame(width: 300)
