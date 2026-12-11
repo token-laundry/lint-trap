@@ -1,0 +1,10 @@
+{
+  "id": "leftovers.orphaned-app-data",
+  "name": "Data of removed apps",
+  "category": "leftovers",
+  "tier": "review",
+  "detect": { "kind": "orphan" },
+  "remove": { "kind": "trash" },
+  "why": "Folders and settings in your Library named after apps that are no longer installed and that nothing has changed for 30 days. The match is by name and can be wrong, so check each entry.",
+  "restore": "Put the entries back from the Trash. Once the Trash is emptied, an app you install again starts with fresh settings."
+}

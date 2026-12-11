@@ -12,5 +12,6 @@
   "remove": { "kind": "command", "command": ["docker", "container", "prune", "--force"] },
   "why": "Writable layers of containers that are not running. Files written inside a stopped container are lost with it.",
   "restore": "Start a new container from the image. Changes made inside the old container do not come back.",
+  "dataLoss": "Files written inside the stopped containers and their logs are deleted for good.",
   "minSize": "100MB"
 }

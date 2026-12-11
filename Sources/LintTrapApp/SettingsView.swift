@@ -5,6 +5,7 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @Environment(OnboardingModel.self) private var onboarding
+    @Environment(MenuBarController.self) private var menuBar
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
@@ -24,7 +25,7 @@ struct SettingsView: View {
             }
             Section {
                 Toggle("Open at login", isOn: $model.settings.launchAtLogin)
-                Text("Saved now. Takes effect in a later version.")
+                Text(menuBar.loginItemCaption)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -54,4 +55,5 @@ struct SettingsView: View {
     SettingsView()
         .environment(AppModel.preview())
         .environment(OnboardingModel(arguments: []))
+        .environment(MenuBarController())
 }

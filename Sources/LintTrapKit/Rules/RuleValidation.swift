@@ -67,6 +67,9 @@ public enum RuleIssue: Sendable, Equatable, CustomStringConvertible {
     case removalCommandNotAllowed
     case invalidFallback
     case commandRuleNeedsCommandRemoval
+    case orphanNeedsReviewAndTrash
+    case dataLossNeedsReviewTier
+    case dataLossWithDeleteFallback
 
     public var description: String {
         switch self {
@@ -93,6 +96,9 @@ public enum RuleIssue: Sendable, Equatable, CustomStringConvertible {
         case .removalCommandNotAllowed: "remove `command` is only allowed when the kind is `command`"
         case .invalidFallback: "fallback is only allowed for kind `command` and must be `delete` or `trash`"
         case .commandRuleNeedsCommandRemoval: "a rule detected by command can only be removed by command"
+        case .orphanNeedsReviewAndTrash: "an orphan rule must have tier `review` and remove kind `trash`"
+        case .dataLossNeedsReviewTier: "a rule with `dataLoss` must be tier `review`"
+        case .dataLossWithDeleteFallback: "a rule with `dataLoss` may not fall back to `delete`"
         }
     }
 }
@@ -139,6 +145,8 @@ public enum RuleValidator {
 
         issues += detectIssues(rule.detect)
         issues += removalIssues(rule.remove, detect: rule.detect)
+        issues += OrphanMatcher.ruleIssues(rule)
+        issues += dataLossIssues(rule)
         return issues
     }
 
@@ -177,6 +185,16 @@ public enum RuleValidator {
             return [.invalidCommand("arguments must not contain NUL")]
         }
         return []
+    }
+
+    /// Issues of the optional `dataLoss` field. A rule without it has none.
+    private static func dataLossIssues(_ rule: Rule) -> [RuleIssue] {
+        guard let dataLoss = rule.dataLoss else { return [] }
+        var issues: [RuleIssue] = []
+        if dataLoss.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { issues.append(.emptyField("dataLoss")) }
+        if rule.tier != .review { issues.append(.dataLossNeedsReviewTier) }
+        if rule.remove.fallback == .delete { issues.append(.dataLossWithDeleteFallback) }
+        return issues
     }
 
     private static func detectIssues(_ detect: Detect) -> [RuleIssue] {

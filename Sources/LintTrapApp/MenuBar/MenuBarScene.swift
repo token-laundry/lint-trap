@@ -1,0 +1,167 @@
+import AppKit
+import LintTrapKit
+import SwiftUI
+
+/// The menu bar item: a ring gauge and a popover with the disk state. Section 10 of
+/// docs/design.md, Menu bar. Nothing can be cleaned from here.
+struct MenuBarScene: Scene {
+    let model: AppModel
+    let controller: MenuBarController
+
+    init(model: AppModel, controller: MenuBarController) {
+        self.model = model
+        self.controller = controller
+        // The scene is built once at launch, before any window exists, so the background
+        // work also runs when the app was opened at login and the window stays closed.
+        controller.start(model: model)
+    }
+
+    var body: some Scene {
+        MenuBarExtra {
+            MenuBarPopover()
+                .environment(model)
+                .environment(controller)
+        } label: {
+            MenuBarGaugeLabel(summary: controller.summary(for: model))
+        }
+        .menuBarExtraStyle(.window)
+    }
+}
+
+/// The gauge in the menu bar. The glyph is a placeholder until the app icon lands.
+private struct MenuBarGaugeLabel: View {
+    let summary: MenuBarSummary?
+
+    var body: some View {
+        if let summary {
+            Image(nsImage: MenuBarGaugeImage.make(fraction: summary.usedFraction, level: summary.level))
+                .accessibilityLabel(summary.accessibilityLabel)
+        } else {
+            Image(systemName: "circle.dashed")
+                .accessibilityLabel("Lint Trap. Reading disk health.")
+        }
+    }
+}
+
+/// Draws the ring for the menu bar. SwiftUI shapes do not render in a `MenuBarExtra` label,
+/// an image does.
+enum MenuBarGaugeImage {
+    /// A ring whose arc fills clockwise from the top with the used share of the disk.
+    /// Healthy is a template image that follows the menu bar color. Tight and Critical are
+    /// drawn in orange and red, and Critical also gets a center dot, so the state does not
+    /// depend on color alone.
+    static func make(fraction: Double, level: MenuBarSummary.Level) -> NSImage {
+        let size = NSSize(width: 18, height: 18)
+        let color: NSColor =
+            switch level {
+            case .healthy: .black
+            case .tight: .systemOrange
+            case .critical: .systemRed
+            }
+        let image = NSImage(size: size, flipped: false) { rect in
+            let lineWidth: CGFloat = 2.5
+            let center = NSPoint(x: rect.midX, y: rect.midY)
+            let radius = (min(rect.width, rect.height) - lineWidth) / 2 - 1
+
+            let track = NSBezierPath()
+            track.appendArc(withCenter: center, radius: radius, startAngle: 0, endAngle: 360)
+            track.lineWidth = lineWidth
+            color.withAlphaComponent(0.3).setStroke()
+            track.stroke()
+
+            let clamped = min(max(fraction, 0), 1)
+            if clamped > 0 {
+                let arc = NSBezierPath()
+                arc.appendArc(
+                    withCenter: center, radius: radius, startAngle: 90, endAngle: 90 - 360 * clamped, clockwise: true)
+                arc.lineWidth = lineWidth
+                arc.lineCapStyle = .round
+                color.setStroke()
+                arc.stroke()
+            }
+            if level == .critical {
+                color.setFill()
+                NSBezierPath(ovalIn: NSRect(x: center.x - 2, y: center.y - 2, width: 4, height: 4)).fill()
+            }
+            return true
+        }
+        image.isTemplate = level == .healthy
+        return image
+    }
+}
+
+/// The popover: state, free space, safe total, top grower and a button that opens the main window.
+struct MenuBarPopover: View {
+    @Environment(AppModel.self) private var model
+    @Environment(MenuBarController.self) private var controller
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if let summary = controller.summary(for: model) {
+                content(summary)
+            } else {
+                Text(model.healthState == .loading ? "Reading disk health." : "Disk health is not available.")
+                    .foregroundStyle(.secondary)
+            }
+            Divider()
+            Button("Open Lint Trap") {
+                openWindow(id: "main")
+                NSApp.activate(ignoringOtherApps: true)
+            }
+            .keyboardShortcut(.defaultAction)
+            .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+        .padding(16)
+        .frame(width: 280)
+    }
+
+    @ViewBuilder
+    private func content(_ summary: MenuBarSummary) -> some View {
+        HStack(spacing: 12) {
+            Image(nsImage: MenuBarGaugeImage.make(fraction: summary.usedFraction, level: summary.level))
+                .resizable()
+                .renderingMode(summary.level == .healthy ? .template : .original)
+                .frame(width: 36, height: 36)
+                .foregroundStyle(.green)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(summary.stateTitle)
+                    .font(.headline)
+                    .foregroundStyle(summary.level.color)
+                Text(summary.freeText)
+                    .font(.subheadline)
+            }
+        }
+        .accessibilityElement(children: .combine)
+
+        VStack(alignment: .leading, spacing: 6) {
+            Label(summary.safeText ?? "Scan in Lint Trap to see what is safe to clean", systemImage: "checkmark.shield")
+            if let grower = summary.topGrowerText {
+                Label(grower, systemImage: "arrow.up.right")
+            }
+            if model.isFakeData {
+                Label("Sample data", systemImage: "testtube.2")
+            }
+        }
+        .font(.callout)
+        .foregroundStyle(.secondary)
+    }
+}
+
+extension MenuBarSummary.Level {
+    /// Same colors as the state badge on the Overview.
+    var color: Color {
+        switch self {
+        case .healthy: .green
+        case .tight: .orange
+        case .critical: .red
+        }
+    }
+}
+
+#Preview {
+    MenuBarPopover()
+        .environment(AppModel.preview())
+        .environment(MenuBarController())
+}

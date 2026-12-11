@@ -1,0 +1,108 @@
+#!/usr/bin/env bash
+# Builds, signs and packages the release artifacts into build/dist:
+#
+#   LintTrap-X.Y.Z.zip   the app, zipped with ditto
+#   LintTrap-X.Y.Z.dmg   the app plus an Applications link
+#   linttrap             the CLI binary
+#   SHA256SUMS           checksums of the three files above
+#
+# The version comes from version.txt. Signing is ad hoc with hardened runtime.
+# The release workflow runs this same script, and so does `make release-local`.
+# See docs/releasing.md.
+#
+# Usage: scripts/release-build.sh
+
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+version="$(tr -d '[:space:]' < version.txt)"
+[[ "${version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || {
+    echo "version.txt does not hold a semantic version: '${version}'" >&2
+    exit 1
+}
+
+work="build/release"
+dist="build/dist"
+archive="${work}/LintTrap.xcarchive"
+app="${work}/LintTrap.app"
+archs="arm64 x86_64"
+
+step() { echo "==> $*"; }
+
+fail() {
+    echo "release build failed: $*" >&2
+    exit 1
+}
+
+# Fails unless the binary holds exactly the architectures in ${archs}.
+check_universal() {
+    local found
+    found="$(lipo -archs "$1" | tr ' ' '\n' | sort | tr '\n' ' ' | sed 's/ $//')"
+    [[ "${found}" == "${archs}" ]] || fail "$1 has architectures '${found}', expected '${archs}'"
+}
+
+rm -rf "${work}" "${dist}"
+mkdir -p "${work}" "${dist}"
+
+step "Building Lint Trap ${version} (${archs})"
+xcodegen generate --quiet
+xcodebuild -project LintTrap.xcodeproj -scheme LintTrapApp -configuration Release \
+    -destination 'generic/platform=macOS' -derivedDataPath "${work}/DerivedData" \
+    -archivePath "${archive}" -quiet archive \
+    ARCHS="${archs}" ONLY_ACTIVE_ARCH=NO
+cp -R "${archive}/Products/Applications/LintTrap.app" "${app}"
+
+step "Building the linttrap CLI (${archs})"
+swift build -c release --product linttrap --arch arm64 --arch x86_64
+cp .build/apple/Products/Release/linttrap "${dist}/linttrap"
+
+step "Signing ad hoc with hardened runtime"
+# Nested code first, then the bundle. No timestamp: ad hoc signatures cannot carry one.
+if [[ -d "${app}/Contents/Frameworks" ]]; then
+    find "${app}/Contents/Frameworks" -depth \( -name '*.framework' -o -name '*.dylib' \) -print0 |
+        xargs -0 -n 1 codesign --force --sign - --options runtime --timestamp=none
+fi
+codesign --force --sign - --options runtime --timestamp=none "${app}"
+codesign --force --sign - --options runtime --timestamp=none \
+    --identifier dev.tokenlaundry.linttrap.cli "${dist}/linttrap"
+
+step "Verifying"
+codesign --verify --deep --strict --verbose=2 "${app}"
+codesign --verify --strict --verbose=2 "${dist}/linttrap"
+codesign --display --verbose=2 "${app}" 2>&1 | grep -q 'flags=.*runtime' ||
+    fail "the app is not signed with hardened runtime"
+
+app_version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "${app}/Contents/Info.plist")"
+[[ "${app_version}" == "${version}" ]] ||
+    fail "the app says version ${app_version}, version.txt says ${version}"
+
+check_universal "${app}/Contents/MacOS/LintTrap"
+check_universal "${dist}/linttrap"
+
+cli_version="$("${dist}/linttrap" --version)"
+[[ "${cli_version}" == "${version}" ]] ||
+    fail "the CLI says version ${cli_version}, version.txt says ${version}"
+
+step "Packaging"
+zip="${dist}/LintTrap-${version}.zip"
+dmg="${dist}/LintTrap-${version}.dmg"
+
+ditto -c -k --keepParent "${app}" "${zip}"
+
+staging="${work}/dmg"
+mkdir -p "${staging}"
+cp -R "${app}" "${staging}/LintTrap.app"
+ln -s /Applications "${staging}/Applications"
+hdiutil create -volname "Lint Trap ${version}" -srcfolder "${staging}" \
+    -fs HFS+ -format UDZO -ov -quiet "${dmg}"
+
+step "Writing SHA256SUMS"
+(
+    cd "${dist}"
+    shasum -a 256 "LintTrap-${version}.dmg" "LintTrap-${version}.zip" linttrap > SHA256SUMS
+    shasum -a 256 -c SHA256SUMS
+)
+
+step "Done"
+ls -l "${dist}"

@@ -66,8 +66,8 @@ public struct ArtifactMatcher: Sendable {
     public func findings(for rule: Rule, among rules: [Rule], in tree: SizeTree, now: Date) -> [Finding] {
         let all = matches(for: rule, among: rules, in: tree, now: now)
         return [
-            finding(rule, all.filter(\.isStale), preselected: rule.tier == .safe),
-            finding(rule, all.filter { !$0.isStale }, preselected: false),
+            finding(rule, all.filter(\.isStale), preselected: rule.tier == .safe, variant: "stale"),
+            finding(rule, all.filter { !$0.isStale }, preselected: false, variant: "fresh"),
         ].compactMap { $0 }
     }
 
@@ -166,13 +166,13 @@ public struct ArtifactMatcher: Sendable {
         return ProtectedPaths.homeRelative.contains { folded.starts(with: $0.map { $0.lowercased() }) }
     }
 
-    private func finding(_ rule: Rule, _ matches: [ArtifactMatch], preselected: Bool) -> Finding? {
+    private func finding(_ rule: Rule, _ matches: [ArtifactMatch], preselected: Bool, variant: String) -> Finding? {
         let bytes = matches.reduce(0) { $0 + $1.item.bytes }
         guard bytes > 0 else { return nil }
         if let minSize = rule.minSize.flatMap(ByteSize.parse), bytes < minSize { return nil }
         return Finding(
             rule: rule, items: matches.map(\.item), bytes: bytes,
-            lastUsed: matches.compactMap(\.lastChange).max(), preselected: preselected)
+            lastUsed: matches.compactMap(\.lastChange).max(), preselected: preselected, variant: variant)
     }
 }
 

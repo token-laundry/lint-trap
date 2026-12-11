@@ -34,9 +34,8 @@ public struct RuleEvaluation: Sendable, Equatable {
     }
 }
 
-/// Applies the catalog to a scan result. Handles `paths` and `command` rules itself and hands
+/// Applies the catalog to a scan result. Handles `paths`, `command` and `orphan` rules itself and hands
 /// `artifact` and `downloads` rules to their matchers, with ages measured against the scan time.
-/// `orphan` rules produce no findings here yet.
 ///
 /// Sizes come from the scan tree. Paths the tree does not hold are sized through `sizer`.
 /// Nothing on disk is changed, and commands only report sizes.
@@ -46,6 +45,8 @@ public struct RuleEngine: RuleMatching {
     public let home: URL
     public let sizer: any PathSizing
     public let runner: any CommandRunning
+    /// Where the orphan matcher learns what is installed and running. Nil reads this machine.
+    public var orphanSources: OrphanSources?
 
     /// Seconds a detect command may run before it is stopped.
     public static let commandTimeout: TimeInterval = 60
@@ -87,7 +88,8 @@ public struct RuleEngine: RuleMatching {
             case .downloads:
                 if let finding = await downloadsMatcher.finding(for: rule, in: tree, now: tree.scannedAt) { findings.append(finding) }
             case .orphan:
-                continue
+                let orphans = OrphanMatcher(home: home, ignore: ignore, sizer: sizer, runner: runner, sources: orphanSources)
+                if let finding = await orphans.finding(for: rule, tree: tree) { findings.append(finding) }
             }
         }
         return RuleEvaluation(findings: findings, unavailable: unavailable)
