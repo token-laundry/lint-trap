@@ -5,7 +5,7 @@ public enum TrashFailure {
     /// macOS refused for lack of permission. It protects some folders, such as the containers
     /// of other apps, from every app that does not have Full Disk Access.
     public static let permissionDenied =
-        "macOS did not allow it. Turn on Full Disk Access for Lint Trap in System Settings, then try again"
+        "macOS did not allow it. Lint Trap needs Full Disk Access for this. If it is already on, remove Lint Trap from that list and add it again: the grant does not carry over to a new version"
     public static let other = "could not be moved to the Trash"
 
     public static func message(for error: any Error) -> String {

@@ -13,7 +13,7 @@ public struct CleanUpBlockers: Sendable {
     static let protectedAppData = ["containers", "group containers"]
 
     public static let needsFullDiskAccess =
-        "macOS protects the data of other apps. Turn on Full Disk Access for Lint Trap to clean this."
+        "macOS protects the data of other apps. Lint Trap needs Full Disk Access to clean this. After an update, remove it from that list and add it again."
 
     public init(
         home: URL,
