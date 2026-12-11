@@ -3,6 +3,23 @@ import Testing
 
 @testable import LintTrapKit
 
+@Suite struct ManualTrashProtectedReasonTests {
+    @Test func protectedFoldersAreExplainedBeforeTheSheet() {
+        let home = URL(fileURLWithPath: "/Users/example")
+        func reason(_ path: String) -> String? {
+            ManualTrash.protectedReason(for: home.appendingPathComponent(path), home: home)
+        }
+        // Inside, the folder itself, a folder that holds one, a .git folder.
+        for path in ["Documents/report.pdf", "Desktop", "Pictures/2020/a.jpg", "Library", "work/app/.git/objects", "Downloads"] {
+            #expect(reason(path) != nil, "\(path)")
+        }
+        for path in ["Movies/recording.mov", "work/app/build", "Downloads/installer.dmg", "Library/Caches/example"] {
+            #expect(reason(path) == nil, "\(path)")
+        }
+        #expect(ManualTrash.protectedReason(for: URL(fileURLWithPath: "/tmp/x"), home: home) == nil)
+    }
+}
+
 @Suite struct ManualTrashTests {
     private let home = URL(fileURLWithPath: "/Users/sample", isDirectory: true)
 

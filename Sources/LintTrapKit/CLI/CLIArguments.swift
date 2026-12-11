@@ -12,10 +12,15 @@ public struct CLICleanOptions: Sendable, Equatable {
     /// Needed in addition to `yes` when the plan holds an action that loses data.
     public var acceptDataLoss: Bool
     public var json: Bool
+    /// Scan the whole home folder first. Rules that look through project folders, such as
+    /// stale `node_modules`, only match in a full scan.
+    public var full: Bool
 
     public init(
-        ruleIDs: [String] = [], yes: Bool = false, dryRun: Bool = false, acceptDataLoss: Bool = false, json: Bool = false
+        ruleIDs: [String] = [], yes: Bool = false, dryRun: Bool = false, acceptDataLoss: Bool = false, json: Bool = false,
+        full: Bool = false
     ) {
+        self.full = full
         self.ruleIDs = ruleIDs
         self.yes = yes
         self.dryRun = dryRun
@@ -50,7 +55,7 @@ public enum CLIParser {
           linttrap status [--json]
           linttrap scan [--full] [--json]
           linttrap rules [--json]
-          linttrap clean [--rule <id>...] [--dry-run] [--yes] [--accept-data-loss] [--json]
+          linttrap clean [--rule <id>...] [--full] [--dry-run] [--yes] [--accept-data-loss] [--json]
           linttrap --version
           linttrap --help
 
@@ -60,6 +65,8 @@ public enum CLIParser {
           rules    The rule catalog.
           clean    Prints the plan and changes nothing. Without --rule the plan holds the
                    findings a scan pre-selects (safe tier). --rule names the rules instead.
+                     --full               scan the whole home folder first, for rules that look
+                                          through project folders (stale node_modules and the like)
                      --dry-run            run every safety check, change nothing
                      --yes                carry the plan out
                      --accept-data-loss   needed with --yes when an action loses data for good
@@ -122,6 +129,7 @@ public enum CLIParser {
             case "--dry-run": options.dryRun = true
             case "--accept-data-loss": options.acceptDataLoss = true
             case "--json": options.json = true
+            case "--full": options.full = true
             case "--rule":
                 // One or more ids follow, up to the next option.
                 var taken = 0

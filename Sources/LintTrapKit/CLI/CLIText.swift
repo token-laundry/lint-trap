@@ -116,6 +116,9 @@ enum CLIText {
         for id in summary.notFoundRuleIDs {
             lines.append("Left out: \(id) found nothing on this machine.")
         }
+        if !summary.notFoundRuleIDs.isEmpty, !summary.fullScan {
+            lines.append("This was a quick scan. Rules that look through project folders need --full.")
+        }
         guard !actions.isEmpty else { return lines }
 
         lines.append("")

@@ -108,6 +108,7 @@ linttrap scan --full               # the same over the whole home folder
 linttrap rules                     # the rule catalog
 linttrap clean                     # print the plan for the pre-selected findings, change nothing
 linttrap clean --rule <id> --yes   # carry out the plan for the named rules
+linttrap clean --full --rule <id>  # scan the whole home folder first, for rules such as node.modules
 ```
 
 - `status`, `scan`, `rules` and `clean` take `--json`.
