@@ -97,17 +97,8 @@ public struct CLIEnvironment: Sendable {
     }
 
     /// The delete engine for this machine, built only when a plan is run or dry run.
-    // TODO(#16): use the shared ExecutorFactory
     static func makeLiveExecutor(home: URL) -> Executor {
-        Executor(
-            safetyGuard: Guard(
-                home: home,
-                runningApps: { try OrphanRunningProcesses.list() },
-                gitCheck: GitLsFilesCheck()
-            ),
-            inputs: { try ExecutorInputs.load(home: home) },
-            log: ActionLog(fileURL: ActionLog.defaultFileURL(home: home))
-        )
+        ExecutorFactory.executor(home: home)
     }
 
     private static func liveScan(home: URL, full: Bool) async throws -> CLIScanResult {
