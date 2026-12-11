@@ -91,7 +91,7 @@ final class MenuBarController {
     private func safeBytes(for model: AppModel) -> Int64? {
         guard model.services.matcher != nil else { return nil }
         if model.scanState == .finished {
-            return OverviewSummary.tierTotals(model.findings).safe
+            return OverviewSummary.tierTotals(model.reclaimableFindings).safe
         }
         return backgroundFindings.map { OverviewSummary.tierTotals($0).safe }
     }

@@ -85,6 +85,32 @@ import Testing
         #expect(present.reason(for: command) == nil)
     }
 
+    @Test func findingThatCanNeverBePlannedIsListedApartFromRunningApps() {
+        let command = F.finding("tool-cache", remove: Removal(kind: .command, command: ["tool", "clean"]))
+        let chat = F.finding("chat")
+        let model = model([command, chat])
+        model.blockers = CleanUpBlockers(
+            home: F.home, planBuilder: ExecutorPlanBuilder(isToolInstalled: { _ in false }),
+            runningApps: { [RunningApp(bundleID: nil, name: "chat")] })
+        #expect(model.unplannable == ["tool-cache"], "a running app passes, a missing tool does not")
+        #expect(Set(model.blocked.keys) == ["tool-cache", "chat"])
+    }
+
+    @Test func notCheckedLinesNameTheRuleAndTheReason() async throws {
+        let rule = F.finding("docker").rule
+        let lines = CleanUpText.notCheckedLines([
+            UnavailableRule(rule: rule, reason: .commandFailed(exitCode: 1)),
+            UnavailableRule(rule: rule, reason: .toolMissing("docker")),
+        ])
+        #expect(lines == ["\(rule.name): its command exited with code 1.", "\(rule.name): docker is not installed."])
+
+        struct Plain: RuleMatching {
+            func findings(in tree: SizeTree) async throws -> [Finding] { [] }
+        }
+        let tree = TreeBuilder.tree(home: F.home, sizes: [:])
+        #expect(try await Plain().evaluate(tree).unavailable.isEmpty, "a matcher that reports none still works")
+    }
+
     @Test func xcodeOwnsItsDeveloperData() {
         let tokens = AppOwnership.ownerTokens(["Library", "Developer", "Xcode", "DerivedData"])
         #expect(AppOwnership.owns(RunningApp(bundleID: "com.apple.dt.Xcode", name: "Xcode"), tokens: tokens))

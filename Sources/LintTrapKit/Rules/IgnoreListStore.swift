@@ -66,4 +66,9 @@ public struct BundledRuleMatcher: RuleMatching {
         let engine = RuleEngine(catalog: try loadCatalog(), ignore: try ignoreStore.load(), home: home)
         return try await engine.findings(in: tree)
     }
+
+    public func evaluate(_ tree: SizeTree) async throws -> RuleEvaluation {
+        let engine = RuleEngine(catalog: try loadCatalog(), ignore: try ignoreStore.load(), home: home)
+        return await engine.evaluate(tree)
+    }
 }

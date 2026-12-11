@@ -129,9 +129,30 @@ struct CleanUpScreen: View {
                             groupHeader(group, cleanUp)
                         }
                     }
+                    if !model.unavailableRules.isEmpty {
+                        notChecked(model.unavailableRules)
+                            .contentColumn()
+                            .padding(.horizontal, Layout.contentPadding)
+                            .padding(.vertical, 12)
+                    }
                 }
             }
         }
+    }
+
+    /// Rules the scan could not get an answer for. Without this they look like "nothing found".
+    private func notChecked(_ rules: [UnavailableRule]) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            SectionTitle("Not checked")
+            ForEach(CleanUpText.notCheckedLines(rules), id: \.self) { line in
+                Text(line)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 
     private func groupHeader(_ group: CleanUpGroup, _ cleanUp: CleanUpViewModel) -> some View {
