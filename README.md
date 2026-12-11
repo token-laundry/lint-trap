@@ -26,8 +26,20 @@ Needs Xcode 16 or newer and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
 ```bash
 make test     # build and run the tests
 make app      # build build/LintTrap.app
-make install  # copy the app to /Applications and linttrap to ~/.local/bin
+make install  # copy the app to /Applications, linttrap to ~/.local/bin and its rules to ~/.local/share/linttrap
 ```
+
+## Command line
+
+```bash
+linttrap status                    # disk health
+linttrap scan                      # what the rules found, with tier and size
+linttrap rules                     # the rule catalog
+linttrap clean                     # print the plan for the pre-selected findings, change nothing
+linttrap clean --rule <id> --yes   # carry out the plan for the named rules
+```
+
+`status`, `scan`, `rules` and `clean` take `--json`. `clean` changes nothing without `--yes`, supports `--dry-run`, and needs `--accept-data-loss` on top of `--yes` when an action loses data for good. Exit codes: 0 ok, 1 error, 2 refused by the guard.
 
 ## Docs
 

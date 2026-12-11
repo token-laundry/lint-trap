@@ -21,13 +21,18 @@ app: project
 	cp -R $(DERIVED)/Build/Products/Release/LintTrap.app $(APP)
 	@echo "Built $(APP)"
 
+# The CLI reads its rule catalog from ../share/linttrap/rules next to its bin directory.
+# The directory is replaced whole, so a rule removed from the catalog goes away.
 install: app
 	swift build -c release --product linttrap
 	rm -rf "$(APP_DIR)/LintTrap.app"
 	cp -R $(APP) "$(APP_DIR)/LintTrap.app"
 	mkdir -p "$(PREFIX)/bin"
 	cp .build/release/linttrap "$(PREFIX)/bin/linttrap"
-	@echo "Installed LintTrap.app to $(APP_DIR) and linttrap to $(PREFIX)/bin"
+	rm -rf "$(PREFIX)/share/linttrap/rules"
+	mkdir -p "$(PREFIX)/share/linttrap/rules"
+	cp Sources/LintTrapKit/Resources/rules/*.json "$(PREFIX)/share/linttrap/rules/"
+	@echo "Installed LintTrap.app to $(APP_DIR), linttrap to $(PREFIX)/bin and its rules to $(PREFIX)/share/linttrap"
 
 # Builds the release artifacts into build/dist, as the release workflow does.
 release-local:

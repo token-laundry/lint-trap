@@ -71,7 +71,7 @@ feat/12-scanner --PR, squash--> main --bot updates--> release PR --human merges-
 5. The build job, on a macOS runner with a pinned Xcode version:
    - builds a universal (arm64 + x86_64) release archive
    - signs ad hoc (`codesign --sign -`), with hardened runtime
-   - packages `LintTrap-X.Y.Z.zip` and `LintTrap-X.Y.Z.dmg`, plus the `linttrap` CLI binary
+   - packages `LintTrap-X.Y.Z.zip` and `LintTrap-X.Y.Z.dmg`, plus the `linttrap` CLI binary and `linttrap-X.Y.Z.tar.gz`, which holds the binary together with its rule catalog (`bin/linttrap`, `share/linttrap/rules`). The bare binary reads the catalog of an installed `LintTrap.app`
    - writes `SHA256SUMS`
    - creates a build provenance attestation for every artifact
    - uploads everything to the GitHub Release

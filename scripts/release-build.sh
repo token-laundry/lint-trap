@@ -3,8 +3,10 @@
 #
 #   LintTrap-X.Y.Z.zip   the app, zipped with ditto
 #   LintTrap-X.Y.Z.dmg   the app plus an Applications link
-#   linttrap             the CLI binary
-#   SHA256SUMS           checksums of the three files above
+#   linttrap             the CLI binary. On its own it reads the rule catalog of an
+#                        installed LintTrap.app
+#   linttrap-X.Y.Z.tar.gz  the CLI with its rule catalog: bin/linttrap and share/linttrap/rules
+#   SHA256SUMS           checksums of the four files above
 #
 # The version comes from version.txt. Signing is ad hoc with hardened runtime.
 # The release workflow runs this same script, and so does `make release-local`.
@@ -87,6 +89,17 @@ cli_version="$("${dist}/linttrap" --version)"
 step "Packaging"
 zip="${dist}/LintTrap-${version}.zip"
 dmg="${dist}/LintTrap-${version}.dmg"
+cli_tar="${dist}/linttrap-${version}.tar.gz"
+
+# The CLI finds its rules in ../share/linttrap/rules, so the archive carries both.
+cli_stage="${work}/cli/linttrap-${version}"
+mkdir -p "${cli_stage}/bin" "${cli_stage}/share/linttrap/rules"
+cp "${dist}/linttrap" "${cli_stage}/bin/linttrap"
+cp Sources/LintTrapKit/Resources/rules/*.json "${cli_stage}/share/linttrap/rules/"
+codesign --verify --strict "${cli_stage}/bin/linttrap"
+"${cli_stage}/bin/linttrap" rules > /dev/null ||
+    fail "the packaged CLI cannot load its rule catalog"
+tar -czf "${cli_tar}" -C "${work}/cli" "linttrap-${version}"
 
 ditto -c -k --keepParent "${app}" "${zip}"
 
@@ -100,7 +113,7 @@ hdiutil create -volname "Lint Trap ${version}" -srcfolder "${staging}" \
 step "Writing SHA256SUMS"
 (
     cd "${dist}"
-    shasum -a 256 "LintTrap-${version}.dmg" "LintTrap-${version}.zip" linttrap > SHA256SUMS
+    shasum -a 256 "LintTrap-${version}.dmg" "LintTrap-${version}.zip" linttrap "linttrap-${version}.tar.gz" > SHA256SUMS
     shasum -a 256 -c SHA256SUMS
 )
 
