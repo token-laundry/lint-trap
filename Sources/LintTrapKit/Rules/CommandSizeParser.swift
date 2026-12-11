@@ -39,6 +39,26 @@ public enum CommandSizeParser {
         return nil
     }
 
+    /// Every string stored under `field` in JSON `output`, at any depth, in the order found.
+    /// Nil when the output is not one JSON value. An empty list means the tool listed nothing.
+    public static func paths(in output: String, field: String) -> [String]? {
+        let trimmed = output.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let value = try? JSONSerialization.jsonObject(with: Data(trimmed.utf8)) else { return nil }
+        guard value is [String: Any] || value is [Any] else { return nil }
+        var found: [String] = []
+        func walk(_ value: Any) {
+            if let object = value as? [String: Any] {
+                for key in object.keys.sorted() {
+                    if key == field, let path = object[key] as? String { found.append(path) } else if let child = object[key] { walk(child) }
+                }
+            } else if let array = value as? [Any] {
+                array.forEach(walk)
+            }
+        }
+        walk(value)
+        return found
+    }
+
     private static func jsonObjects(_ output: String) -> [[String: Any]]? {
         let trimmed = output.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let first = trimmed.first, first == "[" || first == "{" else { return nil }

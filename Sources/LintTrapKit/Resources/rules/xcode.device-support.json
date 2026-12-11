@@ -1,0 +1,18 @@
+{
+  "id": "xcode.device-support",
+  "name": "Xcode device support files",
+  "category": "apple-dev",
+  "tier": "review",
+  "detect": {
+    "kind": "paths",
+    "paths": [
+      "~/Library/Developer/Xcode/iOS DeviceSupport/*",
+      "~/Library/Developer/Xcode/watchOS DeviceSupport/*",
+      "~/Library/Developer/Xcode/tvOS DeviceSupport/*"
+    ]
+  },
+  "remove": { "kind": "trash" },
+  "why": "System symbols Xcode copied from each device and system version you connected, used for debugging and for reading crash reports. Folders for versions your devices no longer run are not used again.",
+  "restore": "Xcode copies the symbols again the next time a device with that system version is connected, which takes a few minutes. Items stay in the Trash until it is emptied.",
+  "minSize": "1GB"
+}
