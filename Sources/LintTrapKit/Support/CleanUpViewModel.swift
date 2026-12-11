@@ -183,6 +183,8 @@ public final class CleanUpViewModel {
 
     /// Called with the `Finding.id` of findings that are gone: cleaned or ignored.
     public var onFindingsRemoved: (@MainActor (Set<String>) -> Void)?
+    /// Called once when a run ends, whatever its results, so the owner can read the disk again.
+    public var onRunFinished: (@MainActor () -> Void)?
 
     // MARK: Dependencies
 
@@ -350,6 +352,7 @@ public final class CleanUpViewModel {
             self.completedCount = report.results.count
             self.phase = .finished
             self.runTask = nil
+            self.onRunFinished?()
         }
     }
 

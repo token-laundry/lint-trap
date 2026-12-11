@@ -88,6 +88,7 @@ private struct ScanButton: View {
                 Button("Stop", systemImage: "stop.fill") { model.cancelScan() }
                     .help("Stop the scan")
             }
+            .padding(.horizontal, 10)
         } else {
             Button("Scan", systemImage: "arrow.clockwise") { model.startScan() }
                 .disabled(!model.canScan)
