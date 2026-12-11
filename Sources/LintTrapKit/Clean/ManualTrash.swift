@@ -52,6 +52,28 @@ public enum ManualTrash {
         return Finding(rule: rule, items: [item], bytes: item.bytes, lastUsed: item.modified, preselected: false)
     }
 
+    /// Why the guard would refuse `url` whatever the user confirms, or nil. Explore asks this
+    /// before it offers the sheet, so a protected folder is explained up front instead of
+    /// ending in a refused run. It mirrors the guard's denylist by name and decides nothing.
+    public static func protectedReason(for url: URL, home: URL) -> String? {
+        let homeParts = home.standardizedFileURL.pathComponents
+        let parts = url.standardizedFileURL.pathComponents
+        guard parts.count > homeParts.count, Array(parts.prefix(homeParts.count)) == homeParts else { return nil }
+        let relative = parts.dropFirst(homeParts.count).map { $0.lowercased() }
+        let denylist = GuardDenylist.standard
+        let split: (String) -> [String] = { $0.lowercased().split(separator: "/").map(String.init) }
+        let protected =
+            denylist.componentNames.contains { relative.contains($0.lowercased()) }
+            || denylist.exact.contains { split($0) == relative }
+            || denylist.subtrees.contains {
+                let subtree = split($0)
+                return relative.starts(with: subtree) || subtree.starts(with: relative)
+            }
+        return protected
+            ? "Lint Trap never removes protected folders such as Documents, Desktop and Pictures, or anything in them. Use Finder for this item."
+            : nil
+    }
+
     /// The rule that covers the manual actions of `plan`. Only Trash actions on a path with
     /// this rule id count. Nil when the plan has none.
     public static func rule(covering plan: CleanPlan, home: URL) -> Rule? {

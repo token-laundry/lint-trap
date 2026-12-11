@@ -84,6 +84,8 @@ public enum CLI {
         var unavailableRuleIDs: [String]
         /// Rules named with `--rule` that found nothing on this machine.
         var notFoundRuleIDs: [String]
+        /// Whether the plan comes from a scan of the whole home folder.
+        var fullScan = false
         var report: ExecutorReport?
     }
 
@@ -94,7 +96,7 @@ public enum CLI {
             throw CLIError("unknown rule \(unknown.map { "'\($0)'" }.joined(separator: ", ")). `linttrap rules` lists the ids.")
         }
 
-        let findings = try await environment.scan(false).findings
+        let findings = try await environment.scan(options.full).findings
         let selected: [Finding]
         var notFound: [String] = []
         if options.ruleIDs.isEmpty {
@@ -119,6 +121,7 @@ public enum CLI {
             notFoundRuleIDs: notFound,
             report: nil
         )
+        summary.fullScan = options.full
 
         if !built.plan.actions.isEmpty {
             if options.dryRun {

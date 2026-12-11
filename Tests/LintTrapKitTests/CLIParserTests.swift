@@ -55,6 +55,7 @@ import Testing
             try parse("clean", "--rule", "a.one", "--yes", "--accept-data-loss", "--dry-run", "--json")
                 == .clean(CLICleanOptions(ruleIDs: ["a.one"], yes: true, dryRun: true, acceptDataLoss: true, json: true)))
         #expect(try parse("clean", "--yes") == .clean(CLICleanOptions(yes: true)))
+        #expect(try parse("clean", "--full", "--rule", "a.one") == .clean(CLICleanOptions(ruleIDs: ["a.one"], full: true)))
     }
 
     @Test func usageErrors() {

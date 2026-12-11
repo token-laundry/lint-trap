@@ -64,7 +64,7 @@ Honest note: if all you want is free cleanup today, `brew install mole` does it.
 
 1. **Health plus the whole disk.** State, trend, forecast, top growers, SMART status, and a whole-disk treemap in the same app as the recommendations. ClearDisk has the forecast but no explorer, DaisyDisk has the explorer but no idea what is safe.
 2. **Rules as reviewable data.** Each rule is one small JSON file saying what, why it is safe, how it comes back, and how it is removed. A PR adds a rule, no Swift needed.
-3. **Beyond dev caches.** Agent VM bundles, session transcripts, model weights, container disks, updater leftovers, aerial wallpapers, design and cloud app caches, leftovers of removed apps.
+3. **Beyond dev caches.** Model weights, container data, updater leftovers, aerial wallpapers, app caches, leftovers of removed apps. Agent VM bundles and session transcripts are planned, see the catalog in section 8.
 4. **Approve-only, explained.** No scheduled auto-clean, no pre-ticked risky items, no fake urgency, full action log.
 
 ### Feature decisions against the alternatives
@@ -212,21 +212,28 @@ Paths are matched per component with `fnmatch` globs (`*`, `?`, `[...]`); a lead
 
 `ignore.json` holds `{ "rules": ["<rule id>"], "paths": ["~/..."] }`. An ignored path drops every item that is the path, lies inside it or contains it.
 
-### v1 catalog (about 45 rules)
+### v1 catalog
+
+What ships. `linttrap rules` prints the same list from the catalog itself.
 
 | Category | Safe | Review |
 |---|---|---|
-| AI | updater caches (`*.ShipIt`), HF `xet`/temp | Ollama models, HuggingFace hub, LM Studio models, Claude desktop VM bundles, Claude Code transcripts older than 90 days |
-| Containers | | Docker build cache, unused images (dangling included, `docker image prune --all`), stopped containers, unused volumes (each separate, via `docker`), Colima/Lima images |
-| Languages | go-build, npm cache, pnpm store prune, pip, uv cache, cargo registry cache, golangci-lint, SwiftPM cache | `~/go/pkg/mod`, stale `node_modules`, `target`, `.venv`, `.terraform` |
-| Apple dev | DerivedData, unavailable simulators (`simctl delete unavailable`) | iOS DeviceSupport, old simulators runtimes, Xcode Archives |
-| Package managers | Homebrew cache (`brew cleanup --prune=all`) | |
-| Apps | Spotify, Slack, Discord, Teams, Zoom, VS Code caches | JetBrains system directories (they hold local history) |
-| Browsers | Safari, Chrome, Firefox, Arc, Edge, Brave caches only. Never cookies, history, sessions or profiles | |
-| Design | Figma, Sketch caches, Adobe media cache | Final Cut and Premiere render files |
-| Cloud | | Google Drive and OneDrive local caches under `~/Library` (cache folders only, never the synced folder). A cache that lives inside a synced folder, such as `~/Dropbox/.dropbox.cache`, is never offered: the guard refuses the whole folder |
+| AI | updater caches (`*.ShipIt`), HuggingFace `xet` cache | Ollama models, HuggingFace hub, LM Studio models |
+| Containers | | Docker build cache, unused images (dangling included, `docker image prune --all`), stopped containers, unused volumes (each separate, via `docker`), Colima and Lima download caches |
+| Languages | go-build, npm cache, pnpm store prune, pip, uv cache, cargo registry cache, golangci-lint, SwiftPM cache | `~/go/pkg/mod`, stale `node_modules`, `target`, `.venv`, Terraform provider plugins (`.terraform/providers` only) |
+| Apple dev | DerivedData | Xcode Archives |
+| Package managers | Homebrew download cache (the cache folder only, no `brew cleanup`) | |
+| Apps | Spotify, Slack, Discord, Zoom, VS Code, Adobe media caches | JetBrains system directories (they hold local history) |
+| Browsers | Safari, Chrome, Firefox, Edge, Brave caches only. Never cookies, history, sessions or profiles | |
 | System | user logs, crash reports | Trash (it does not come back), aerial wallpaper videos (`aerials/videos/*.mov` only), old installers in Downloads |
 | Leftovers | | Orphaned data of apps no longer installed |
+
+Planned, not in the catalog yet:
+
+- Claude desktop VM bundles and Claude Code transcripts. The bundle mixes downloadable parts with per-machine state (#56).
+- Unavailable simulators, old simulator runtimes, iOS DeviceSupport. They need a detect capability the engine lacks (#55).
+- Arc, Teams, Figma, Sketch, Final Cut and Premiere render files, Google Drive and OneDrive caches. No path has been verified on a real Mac yet.
+- A cache inside a synced folder, such as `~/Dropbox/.dropbox.cache`, is never offered: the guard refuses the whole folder.
 
 Paths marked from memory must be verified during implementation before the rule ships. The aerial videos folder was confirmed on a Mac: `~/Library/Application Support/com.apple.wallpaper/aerials/videos` holds only downloaded `.mov` files, with the manifest, thumbnails and the wallpaper store next to it. Claude desktop VM bundles are not in the catalog yet: the bundle keeps session data next to the downloadable root filesystem and the restore behaviour is unconfirmed.
 
@@ -302,7 +309,7 @@ A tier filter (All / Safe / Review) narrows the list. Findings the filter hides 
 Two synchronized panes over the full scan: a squarified treemap on the left and an outline list sorted by size on the right. Selecting in one selects in the other.
 
 - Treemap drawn with SwiftUI `Canvas`, two levels deep from the current folder, items under 0.5% of the view merged into "other". Click drills in, breadcrumb goes back.
-- Color encodes one thing only: Safe rule match, Review rule match, or neutral.
+- Color says two things. A rule match is green (Safe) or orange (Review). Everything else takes the color of its top level folder in the current view, the same color as that folder's row in the outline, so a tile can be traced to the list.
 - Actions on a selection: Quick Look, Reveal in Finder, Move to Trash (with the same confirmation sheet). Rule matches link to their Clean up row.
 - Move to Trash is the Manual tier in practice. The selected item becomes a plan with one Trash action and goes the same way as every cleanup: the confirmation sheet, then the executor, the guard and the action log, so it shows up in History with Put Back. No catalog rule covers a manual pick, so the run gets one rule of its own (`explore.manual-trash`, tier Manual, removal Trash only) whose roots are exactly the paths of that plan (`ManualTrash` in `LintTrapKit/Clean`). The guard itself is unchanged and still refuses anything outside home, on the denylist (so nothing in `~/Documents`, `~/Desktop` or `~/Pictures`), behind a symlink, changed since the scan, holding a `.git` entry, tracked by git, or owned by a running app, and any method but Trash. The button is enabled only for a selected item that is on disk, and never in fake data mode.
 - Default root is the home folder. The volume root is available but system folders are view-only.
@@ -336,7 +343,7 @@ Same core, useful for scripts, CI images and agents. Read-only by default.
 linttrap status [--json]
 linttrap scan [--full] [--json]
 linttrap rules [--json]
-linttrap clean [--rule <id>...] [--dry-run] [--yes] [--accept-data-loss] [--json]
+linttrap clean [--rule <id>...] [--full] [--dry-run] [--yes] [--accept-data-loss] [--json]
 ```
 
 - `clean` prints the plan and exits. It changes nothing without `--yes`, and the delete engine is not even started.

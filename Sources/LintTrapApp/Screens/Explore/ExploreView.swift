@@ -106,6 +106,8 @@ struct ExploreView: View {
         if let reason = fileUnavailableReason(node) { return reason }
         if !cleanUp.canClean { return "Not available yet." }
         if cleanUp.phase != .choosing { return "Another cleanup is open. Finish or close it first." }
+        if cleanUp.scanIsTooOld { return "This scan is more than a day old. Scan again first." }
+        if let reason = ManualTrash.protectedReason(for: node.url, home: cleanUp.home) { return reason }
         if !cleanUp.canReviewManualTrash(Self.item(for: node)) {
             return "Only items inside your home folder can be moved to the Trash from here."
         }

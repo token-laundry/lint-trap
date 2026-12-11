@@ -37,6 +37,16 @@ import Testing
         #expect(capture.out.contains("Nothing was changed. Run again with --yes"))
     }
 
+    @Test func fullAsksForAScanOfTheWholeHomeFolder() async throws {
+        let quick = try fixture()
+        _ = await quick.run("clean")
+        #expect(quick.scans.calls == [false])
+
+        let full = try fixture()
+        _ = await full.run("clean", "--full")
+        #expect(full.scans.calls == [true])
+    }
+
     @Test func thePlanShowsMethodsHomeRelativePathsAndCommands() async throws {
         let f = try fixture()
         let (_, capture) = await f.run("clean", "--rule", "test.paths", "test.models", "test.volumes")
