@@ -285,6 +285,8 @@ Grouped list, Safe first. Each row: checkbox, name, size, last used, tier badge.
 
 "Review N actions" opens a confirmation sheet listing every path and command with its method (Delete / Trash / Command). The only destructive button is on that sheet. After it runs: a result list per item with failures, and two separate totals, "freed now" and "in Trash, freed when you empty it", measured from the volume's free space before and after, not summed from estimates. Per-row "Never suggest this" writes to `ignore.json`.
 
+A tier filter (All / Safe / Review) narrows the list. Findings the filter hides are not part of the running total and never reach a plan, so the sheet only lists what was on screen. The sheet stays up for the run and then shows the results. Its destructive button is never the default button.
+
 ### Explore
 
 Two synchronized panes over the full scan: a squarified treemap on the left and an outline list sorted by size on the right. Selecting in one selects in the other.

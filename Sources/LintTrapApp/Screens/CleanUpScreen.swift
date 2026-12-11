@@ -1,21 +1,207 @@
 import LintTrapKit
 import SwiftUI
 
-/// Findings grouped by tier, with selection and the confirmation sheet. Placeholder until its own issue.
+/// Findings grouped by tier with their checkboxes, a footer with the running total, and the
+/// one button that opens the confirmation sheet. Layout in section 10 of docs/design.md.
+///
+/// All state and every decision live in `CleanUpViewModel`. Nothing here can start a cleanup:
+/// the only destructive button is on `CleanUpSheet`.
 struct CleanUpScreen: View {
     @Environment(AppModel.self) private var model
+    /// Ids of the findings whose details are open.
+    @State private var expanded: Set<String> = []
+    /// The finding the user is about to ignore, while the question is up.
+    @State private var ignoreCandidate: Finding?
 
     var body: some View {
-        PlaceholderScreen(item: .cleanUp, unavailableReason: scanUnavailableReason(model), facts: facts)
+        let cleanUp = model.cleanUp
+        Group {
+            if !cleanUp.findings.isEmpty {
+                content(cleanUp)
+            } else if let reason = scanUnavailableReason(model) {
+                unavailable(reason)
+            } else if model.services.matcher == nil {
+                unavailable("Cleanup rules are not available in this build yet.")
+            } else {
+                unavailable("Nothing to clean up. The last scan found nothing the rules cover.")
+            }
+        }
+        .sheet(isPresented: sheetBinding(cleanUp)) {
+            CleanUpSheet(cleanUp: cleanUp)
+        }
+        .confirmationDialog(
+            ignoreCandidate.map { "Never suggest \($0.rule.name)?" } ?? "",
+            isPresented: Binding(get: { ignoreCandidate != nil }, set: { if !$0 { ignoreCandidate = nil } }),
+            presenting: ignoreCandidate
+        ) { finding in
+            Button("Never suggest this") { cleanUp.ignore(finding) }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text("The rule is added to ignore.json and stops showing up in scans. Nothing is removed. Edit that file to bring it back.")
+        }
+        .alert(
+            "Could not ignore the rule",
+            isPresented: Binding(get: { cleanUp.ignoreError != nil }, set: { if !$0 { cleanUp.clearIgnoreError() } })
+        ) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(cleanUp.ignoreError ?? "")
+        }
     }
 
-    private var facts: [String] {
-        Tier.allCases.compactMap { tier in
-            let matching = model.findings.filter { $0.rule.tier == tier }
-            guard !matching.isEmpty else { return nil }
-            let bytes = matching.reduce(Int64(0)) { $0 + $1.bytes }
-            return "\(tier.title): \(matching.count) findings, \(ByteFormat.string(bytes))"
+    // MARK: Parts
+
+    private func content(_ cleanUp: CleanUpViewModel) -> some View {
+        VStack(spacing: 0) {
+            filterBar(cleanUp)
+            Divider()
+            list(cleanUp)
+            Divider()
+            footer(cleanUp)
         }
+    }
+
+    private func filterBar(_ cleanUp: CleanUpViewModel) -> some View {
+        @Bindable var cleanUp = cleanUp
+        return HStack(spacing: 12) {
+            Picker("Show", selection: $cleanUp.tierFilter) {
+                Text("All").tag(Tier?.none)
+                ForEach(CleanUpList.tiers, id: \.self) { tier in
+                    Text(tier.title).tag(Tier?.some(tier))
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+            .accessibilityLabel("Show tier")
+            Spacer(minLength: 0)
+            if model.isScanning {
+                Text("Scanning. The list is from the last scan.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 10)
+    }
+
+    @ViewBuilder
+    private func list(_ cleanUp: CleanUpViewModel) -> some View {
+        let groups = cleanUp.groups
+        if groups.isEmpty {
+            ContentUnavailableView {
+                Label("Nothing in this tier", systemImage: "line.3.horizontal.decrease.circle")
+            } description: {
+                Text("The last scan has no \(cleanUp.tierFilter?.title ?? "") findings. Choose All to see the rest.")
+            }
+        } else {
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
+                    ForEach(groups) { group in
+                        Section {
+                            ForEach(group.findings) { finding in
+                                CleanUpRow(
+                                    finding: finding,
+                                    home: cleanUp.home,
+                                    isSelected: Binding(
+                                        get: { cleanUp.isSelected(finding) },
+                                        set: { cleanUp.setSelected(finding, $0) }
+                                    ),
+                                    isExpanded: Binding(
+                                        get: { expanded.contains(finding.id) },
+                                        set: { open in
+                                            if open { expanded.insert(finding.id) } else { expanded.remove(finding.id) }
+                                        }
+                                    ),
+                                    onIgnore: { ignoreCandidate = finding }
+                                )
+                                Divider().padding(.leading, 20)
+                            }
+                        } header: {
+                            groupHeader(group, cleanUp)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func groupHeader(_ group: CleanUpGroup, _ cleanUp: CleanUpViewModel) -> some View {
+        let allSelected = cleanUp.isAllSelected(group)
+        return HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(group.tier.title)
+                .font(.headline)
+            Text("\(CleanUpText.count(group.findings.count, "finding")), \(ByteFormat.string(group.bytes))")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+                .lineLimit(1)
+            Spacer(minLength: 8)
+            Button(allSelected ? "Deselect all" : "Select all") {
+                cleanUp.setAll(in: group, selected: !allSelected)
+            }
+            .buttonStyle(.link)
+            .fixedSize()
+            .accessibilityLabel("\(allSelected ? "Deselect" : "Select") all \(group.tier.title) findings")
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.bar)
+        .accessibilityElement(children: .contain)
+    }
+
+    private func footer(_ cleanUp: CleanUpViewModel) -> some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(CleanUpText.selectionSummary(cleanUp.totals))
+                    .font(.headline)
+                    .monospacedDigit()
+                    .lineLimit(1)
+                if !cleanUp.canClean {
+                    Text("Cleaning is not available in this build yet.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+            Spacer(minLength: 8)
+            Button(CleanUpText.reviewButtonTitle(actionCount: cleanUp.plannedActionCount)) {
+                cleanUp.review()
+            }
+            .keyboardShortcut(.defaultAction)
+            .disabled(!cleanUp.canReview)
+            .fixedSize()
+            .help("Shows every path and command before anything is removed")
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 12)
+        .background(.bar)
+    }
+
+    private func unavailable(_ reason: String) -> some View {
+        ContentUnavailableView {
+            Label(SidebarItem.cleanUp.title, systemImage: SidebarItem.cleanUp.systemImage)
+        } description: {
+            Text(reason)
+        }
+    }
+
+    /// The sheet is up from the moment a plan is reviewed until its results are dismissed.
+    /// Closing it never runs anything, and it cannot be closed while a plan runs.
+    private func sheetBinding(_ cleanUp: CleanUpViewModel) -> Binding<Bool> {
+        Binding(
+            get: { cleanUp.phase != .choosing },
+            set: { shown in
+                guard !shown else { return }
+                switch cleanUp.phase {
+                case .confirming: cleanUp.cancelReview()
+                case .finished: cleanUp.dismissResults()
+                case .choosing, .running: break
+                }
+            }
+        )
     }
 }
 

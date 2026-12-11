@@ -7,22 +7,39 @@ import LintTrapKit
 struct AppServices: Sendable {
     var scanner: (any Scanning)?
     var matcher: (any RuleMatching)?
-    var cleaner: (any Cleaning)?
+    /// Runs plans the user approved on the confirmation sheet. Only the Clean up view model holds it.
+    var cleaner: (any CleanUpRunning)?
     var health: (any HealthReporting)?
+    /// Turns selected findings into the actions the confirmation sheet lists.
+    var planBuilder = ExecutorPlanBuilder()
+    /// "Never suggest this": adds a rule id to `ignore.json`.
+    var ignoreRule: @Sendable (String) throws -> Void = { _ in }
 
-    /// The real implementations. Each later issue replaces its nil with the engine it adds,
-    /// for example `scanner: Scanner()` once the scanner lands.
+    /// The real implementations for the user's home folder: the rule engine on the bundled
+    /// catalog and the executor behind the guard. The matcher and the executor both read
+    /// `ignore.json` again on every pass, so an ignored rule takes effect at once.
     static var live: AppServices {
-        AppServices(scanner: DiskScanner(), matcher: nil, cleaner: nil, health: (try? HistoryStore.defaultFileURL()).map { HealthReporter(history: HistoryStore(fileURL: $0)) })
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        return AppServices(
+            scanner: DiskScanner(),
+            matcher: BundledRuleMatcher(home: home),
+            cleaner: ExecutorFactory.executor(home: home),
+            health: (try? HistoryStore.defaultFileURL()).map { HealthReporter(history: HistoryStore(fileURL: $0)) },
+            planBuilder: ExecutorPlanBuilder(),
+            ignoreRule: { try IgnoreListStore(home: home).addRule($0) }
+        )
     }
 
-    /// Fixed sample data for UI work and SwiftUI previews. Never touches the disk.
+    /// Fixed sample data for UI work and SwiftUI previews. Never touches the disk: the cleaner
+    /// only reports, ignoring a rule writes nothing, and every sample tool counts as installed.
     static var fake: AppServices {
         AppServices(
             scanner: FakeScanner(),
             matcher: FakeRuleMatcher(),
             cleaner: FakeCleaner(),
-            health: FakeHealthReporter()
+            health: FakeHealthReporter(),
+            planBuilder: ExecutorPlanBuilder(isToolInstalled: { _ in true }),
+            ignoreRule: { _ in }
         )
     }
 }

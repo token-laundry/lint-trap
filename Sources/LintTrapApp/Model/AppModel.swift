@@ -32,8 +32,13 @@ final class AppModel {
     // MARK: Navigation
 
     var selection: SidebarItem = .overview
-    /// Tier the Clean up screen shows first when it opens. Set by the Overview cards, nil shows all.
-    var cleanUpTierFilter: Tier?
+    /// Tier the Clean up screen shows. Set by the Overview cards, nil shows all.
+    var cleanUpTierFilter: Tier? {
+        get { cleanUp.tierFilter }
+        set { cleanUp.tierFilter = newValue }
+    }
+    /// The Clean up screen: selection, confirmation sheet, run and results. The only holder of the cleaner.
+    let cleanUp: CleanUpViewModel
 
     // MARK: Scan and findings
 
@@ -43,7 +48,9 @@ final class AppModel {
     /// Paths the running or last scan could not read.
     private(set) var skipped: [SkippedPath] = []
     /// Findings for the last scan, largest first.
-    private(set) var findings: [Finding] = []
+    private(set) var findings: [Finding] = [] {
+        didSet { cleanUp.setFindings(findings) }
+    }
 
     // MARK: Health
 
@@ -90,6 +97,12 @@ final class AppModel {
         self.settingsStore = settingsStore
         self.isFakeData = isFakeData
         self.scanRoot = scanRoot
+        cleanUp = CleanUpViewModel(
+            cleaner: services.cleaner,
+            planBuilder: services.planBuilder,
+            home: scanRoot,
+            ignoreRule: services.ignoreRule
+        )
         scanState = services.scanner == nil ? .unavailable : .idle
         healthState = services.health == nil ? .unavailable : .loading
 
@@ -98,6 +111,12 @@ final class AppModel {
         } catch {
             settings = .defaults
             settingsError = "Could not read the settings file. Defaults are in use. \(error.localizedDescription)"
+        }
+
+        // Findings that were cleaned or ignored leave every screen, not only the Clean up list.
+        cleanUp.onFindingsRemoved = { [weak self] ids in
+            guard let self else { return }
+            self.findings = self.findings.filter { !ids.contains($0.id) }
         }
     }
 
@@ -185,12 +204,6 @@ final class AppModel {
     func cancelScan() {
         scanTask?.cancel()
         scanTask = nil
-    }
-
-    /// Runs an approved plan and returns one result per action. Nil when this build cannot clean.
-    /// The Clean up screen owns the confirmation sheet; this only forwards to the engine.
-    func execute(_ plan: CleanPlan, dryRun: Bool) -> AsyncStream<ActionResult>? {
-        services.cleaner?.execute(plan, dryRun: dryRun)
     }
 
     // MARK: Private

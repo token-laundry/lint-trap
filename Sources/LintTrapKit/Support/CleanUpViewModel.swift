@@ -1,0 +1,364 @@
+import Foundation
+import Observation
+
+/// Runs an approved plan and reports what was measured. The executor is the real one.
+public protocol CleanUpRunning: Sendable {
+    /// Runs the plan in order. `onResult` is called after each action.
+    func run(
+        _ plan: CleanPlan,
+        dryRun: Bool,
+        onResult: @escaping @Sendable (ActionResult) -> Void
+    ) async -> ExecutorReport
+}
+
+extension Executor: CleanUpRunning {}
+
+/// One action as the confirmation sheet lists it.
+public struct CleanUpPlanRow: Sendable, Equatable, Identifiable {
+    public var id: UUID { action.id }
+    /// The action itself, exactly as the executor receives it.
+    public let action: CleanAction
+    /// `Finding.id` of the finding this action comes from. One rule can have several findings.
+    public let findingID: String
+    /// The finding's title: the rule name, with the variant when the rule has several findings.
+    public let ruleName: String
+    /// The exact path, with home written as `~`, or the exact command line.
+    public let target: String
+    /// What is gone for good when this action runs. Nil when nothing is.
+    public let dataLoss: String?
+
+    public var methodTitle: String { CleanUpText.methodTitle(action.method) }
+
+    public init(action: CleanAction, findingID: String, ruleName: String, target: String, dataLoss: String?) {
+        self.action = action
+        self.findingID = findingID
+        self.ruleName = ruleName
+        self.target = target
+        self.dataLoss = dataLoss
+    }
+}
+
+/// The state of the confirmation sheet: the plan, its rows and whether it may run.
+public struct CleanUpConfirmation: Sendable, Equatable {
+    /// The plan the executor receives when the user confirms. Never rebuilt after this point.
+    public let plan: CleanPlan
+    /// One row per action of `plan`, in plan order.
+    public let rows: [CleanUpPlanRow]
+    /// Titles of selected findings that are not in the plan because their tool is not installed
+    /// or they have nothing to remove.
+    public let unavailableRuleNames: [String]
+    /// The "I understand this cannot be undone" checkbox.
+    public var acknowledgedDataLoss = false
+
+    /// Plans every finding in the order given. The plan is built finding by finding, so each
+    /// action is tied to its finding and not only to its rule.
+    public init(findings: [Finding], builder: ExecutorPlanBuilder, home: URL) {
+        var rows: [CleanUpPlanRow] = []
+        var unavailable: [String] = []
+        for finding in findings {
+            let actions = builder.plan(for: [finding]).plan.actions
+            if actions.isEmpty {
+                unavailable.append(CleanUpText.title(finding))
+            }
+            rows += actions.map { action in
+                CleanUpPlanRow(
+                    action: action,
+                    findingID: finding.id,
+                    ruleName: CleanUpText.title(finding),
+                    target: CleanUpText.target(action.target, home: home),
+                    dataLoss: finding.dataLoss
+                )
+            }
+        }
+        self.rows = rows
+        plan = CleanPlan(actions: rows.map(\.action))
+        unavailableRuleNames = unavailable
+    }
+
+    /// True when the plan holds an action that loses data. The checkbox is shown only then.
+    public var requiresDataLossAcknowledgement: Bool {
+        rows.contains { $0.dataLoss != nil }
+    }
+
+    /// Titles of the findings in the plan that lose data, each once, in plan order.
+    public var dataLossRuleNames: [String] {
+        var seen: Set<String> = []
+        return rows.filter { $0.dataLoss != nil && seen.insert($0.findingID).inserted }.map(\.ruleName)
+    }
+
+    /// Whether the destructive button is enabled.
+    public var canRun: Bool {
+        !plan.actions.isEmpty && (!requiresDataLossAcknowledgement || acknowledgedDataLoss)
+    }
+
+    public var estimatedBytes: Int64 {
+        plan.actions.reduce(0) { $0 + $1.estimatedBytes }
+    }
+}
+
+/// What a finished run did, for the results view.
+public struct CleanUpOutcome: Sendable, Equatable {
+    public struct Row: Sendable, Equatable, Identifiable {
+        public var id: UUID { row.id }
+        public let row: CleanUpPlanRow
+        /// Nil when the run was stopped before this action.
+        public let outcome: ActionOutcome?
+
+        public var text: String { CleanUpText.outcome(outcome, method: row.action.method) }
+        public var succeeded: Bool { outcome == .done }
+    }
+
+    /// One row per planned action, in plan order.
+    public let rows: [Row]
+    /// Growth of the volume's free space over the run. Nil when it could not be read.
+    public let freedNow: Int64?
+    /// Measured size of what went to the Trash. Freed when the Trash is emptied.
+    public let movedToTrash: Int64
+
+    public init(confirmation: CleanUpConfirmation, report: ExecutorReport) {
+        let outcomes = Dictionary(
+            report.results.map { ($0.action.id, $0.outcome) }, uniquingKeysWith: { first, _ in first }
+        )
+        rows = confirmation.rows.map { Row(row: $0, outcome: outcomes[$0.id]) }
+        freedNow = report.freedNow
+        movedToTrash = report.movedToTrash
+    }
+
+    public var doneCount: Int { rows.filter(\.succeeded).count }
+    public var problemCount: Int { rows.count - doneCount }
+
+    /// Ids of findings whose every action was carried out. They are gone.
+    public var resolvedFindingIDs: Set<String> {
+        let failed = Set(rows.filter { !$0.succeeded }.map(\.row.findingID))
+        return Set(rows.map(\.row.findingID)).subtracting(failed)
+    }
+}
+
+/// Everything behind the Clean up screen: the list, the selection, the confirmation sheet,
+/// the run and its results.
+///
+/// The cleaner is private and is called from exactly one place, `confirm()`, which only works
+/// while the confirmation sheet is up and its destructive button is enabled. The plan it
+/// passes on is the one the sheet shows.
+@MainActor
+@Observable
+public final class CleanUpViewModel {
+    public enum Phase: Sendable, Equatable {
+        /// The list. Nothing is planned.
+        case choosing
+        /// The confirmation sheet is up.
+        case confirming
+        /// The approved plan is running.
+        case running
+        /// The run ended and the results are shown.
+        case finished
+    }
+
+    // MARK: State
+
+    public private(set) var findings: [Finding] = []
+    /// Shows one tier only. Nil shows all. Hidden findings are not part of the selection total
+    /// and never reach a plan.
+    public var tierFilter: Tier? {
+        didSet { if tierFilter != oldValue { refreshPlannedActionCount() } }
+    }
+    public private(set) var selection = CleanUpSelection()
+    public private(set) var phase: Phase = .choosing
+    /// Set while the sheet is up and kept until the results are dismissed.
+    public private(set) var confirmation: CleanUpConfirmation?
+    /// Actions finished so far in the running plan.
+    public private(set) var completedCount = 0
+    public private(set) var outcome: CleanUpOutcome?
+    /// Why the last "Never suggest this" failed. Nil when it worked.
+    public private(set) var ignoreError: String?
+    /// Number of actions the current selection turns into.
+    public private(set) var plannedActionCount = 0
+
+    /// Called with the `Finding.id` of findings that are gone: cleaned or ignored.
+    public var onFindingsRemoved: (@MainActor (Set<String>) -> Void)?
+
+    // MARK: Dependencies
+
+    public let home: URL
+    private let cleaner: (any CleanUpRunning)?
+    private let planBuilder: ExecutorPlanBuilder
+    private let ignoreRule: @Sendable (String) throws -> Void
+    private var runTask: Task<Void, Never>?
+
+    /// - Parameters:
+    ///   - cleaner: Runs approved plans. Nil when this build cannot clean.
+    ///   - planBuilder: Turns selected findings into actions.
+    ///   - home: The home folder, for showing paths as `~/...`.
+    ///   - ignoreRule: Adds a rule id to `ignore.json`.
+    public init(
+        cleaner: (any CleanUpRunning)?,
+        planBuilder: ExecutorPlanBuilder = ExecutorPlanBuilder(),
+        home: URL = FileManager.default.homeDirectoryForCurrentUser,
+        ignoreRule: @escaping @Sendable (String) throws -> Void
+    ) {
+        self.cleaner = cleaner
+        self.planBuilder = planBuilder
+        self.home = home
+        self.ignoreRule = ignoreRule
+    }
+
+    // MARK: List
+
+    public var canClean: Bool { cleaner != nil }
+
+    public var groups: [CleanUpGroup] {
+        CleanUpList.groups(findings, filter: tierFilter)
+    }
+
+    /// Tiers that have findings, for the filter control.
+    public var availableTiers: [Tier] {
+        CleanUpList.groups(findings).map(\.tier)
+    }
+
+    private var visibleFindings: [Finding] {
+        CleanUpList.visible(findings, filter: tierFilter)
+    }
+
+    /// The ticked findings the list shows right now, in list order. This is what gets planned.
+    public var selectedFindings: [Finding] {
+        selection.selected(in: visibleFindings)
+    }
+
+    public var totals: CleanUpTotals {
+        selection.totals(in: visibleFindings)
+    }
+
+    /// Whether the button that opens the confirmation sheet is enabled.
+    public var canReview: Bool {
+        canClean && phase == .choosing && plannedActionCount > 0
+    }
+
+    /// Takes in the findings of a scan. Choices for findings that are still there are kept.
+    public func setFindings(_ newFindings: [Finding]) {
+        findings = newFindings
+        selection.reconcile(with: newFindings)
+        refreshPlannedActionCount()
+    }
+
+    public func isSelected(_ finding: Finding) -> Bool {
+        selection.contains(finding.id)
+    }
+
+    public func setSelected(_ finding: Finding, _ isSelected: Bool) {
+        guard phase == .choosing else { return }
+        selection.set(finding.id, selected: isSelected)
+        refreshPlannedActionCount()
+    }
+
+    public func isAllSelected(_ group: CleanUpGroup) -> Bool {
+        selection.containsAll(group.findings)
+    }
+
+    public func setAll(in group: CleanUpGroup, selected isSelected: Bool) {
+        guard phase == .choosing else { return }
+        selection.setAll(group.findings, selected: isSelected)
+        refreshPlannedActionCount()
+    }
+
+    /// "Never suggest this": writes the rule to `ignore.json` and drops every finding of that rule.
+    public func ignore(_ finding: Finding) {
+        guard phase == .choosing else { return }
+        do {
+            try ignoreRule(finding.rule.id)
+            ignoreError = nil
+            removeFindings(Set(findings.filter { $0.rule.id == finding.rule.id }.map(\.id)))
+        } catch {
+            ignoreError = "Could not save the ignore list, so \(CleanUpText.title(finding)) stays in the list."
+        }
+    }
+
+    public func clearIgnoreError() {
+        ignoreError = nil
+    }
+
+    // MARK: Confirmation
+
+    /// Builds the plan from the visible selection and opens the confirmation sheet.
+    public func review() {
+        guard canReview else { return }
+        let pending = CleanUpConfirmation(findings: selectedFindings, builder: planBuilder, home: home)
+        guard !pending.plan.actions.isEmpty else { return }
+        confirmation = pending
+        outcome = nil
+        completedCount = 0
+        phase = .confirming
+    }
+
+    /// The "I understand this cannot be undone" checkbox.
+    public func setAcknowledgedDataLoss(_ acknowledged: Bool) {
+        guard phase == .confirming else { return }
+        confirmation?.acknowledgedDataLoss = acknowledged
+    }
+
+    /// Closes the sheet without running anything.
+    public func cancelReview() {
+        guard phase == .confirming else { return }
+        confirmation = nil
+        phase = .choosing
+    }
+
+    /// Whether the destructive button is enabled.
+    public var canConfirm: Bool {
+        phase == .confirming && canClean && (confirmation?.canRun ?? false)
+    }
+
+    /// The destructive button. Runs the plan the sheet shows, and nothing else.
+    public func confirm() {
+        guard canConfirm, let cleaner, let confirmation else { return }
+        phase = .running
+        completedCount = 0
+        let onResult: @Sendable (ActionResult) -> Void = { [weak self] _ in
+            Task { @MainActor in
+                guard let self, self.phase == .running else { return }
+                self.completedCount += 1
+            }
+        }
+        runTask = Task { [weak self] in
+            let report = await cleaner.run(confirmation.plan, dryRun: false, onResult: onResult)
+            guard let self else { return }
+            self.outcome = CleanUpOutcome(confirmation: confirmation, report: report)
+            self.completedCount = report.results.count
+            self.phase = .finished
+            self.runTask = nil
+        }
+    }
+
+    /// Stops the run before its next action. Actions already done stay done.
+    public func stop() {
+        guard phase == .running else { return }
+        runTask?.cancel()
+    }
+
+    /// Waits for a running plan to end. For tests.
+    public func waitForRun() async {
+        await runTask?.value
+    }
+
+    /// Closes the results and drops the findings that were cleaned completely.
+    public func dismissResults() {
+        guard phase == .finished else { return }
+        let resolved = outcome?.resolvedFindingIDs ?? []
+        confirmation = nil
+        outcome = nil
+        completedCount = 0
+        phase = .choosing
+        removeFindings(resolved)
+    }
+
+    // MARK: Private
+
+    private func removeFindings(_ ids: Set<String>) {
+        guard !ids.isEmpty else { return }
+        setFindings(findings.filter { !ids.contains($0.id) })
+        onFindingsRemoved?(ids)
+    }
+
+    private func refreshPlannedActionCount() {
+        plannedActionCount = planBuilder.plan(for: selectedFindings).plan.actions.count
+    }
+}
