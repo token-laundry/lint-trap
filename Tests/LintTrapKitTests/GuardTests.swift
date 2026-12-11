@@ -218,6 +218,9 @@ private let nameless = RunningApp(bundleID: nil, name: nil)
                 let rule = Rules.make("test.any", Detect(kind: .downloads))
                 return f.decide(try f.file(f.h("Downloads/a.dmg")), rule)
             },
+            GuardCase("dotfile reached only through a star", .outsideRuleRoot) { f in
+                f.decide(try f.dir(f.h("Library/Caches/.hidden.ShipIt")), Rules.caches)
+            },
             GuardCase("artifact with another name", .outsideRuleRoot) { f in
                 try f.file(f.h("work/app/package.json"))
                 return f.decide(try f.dir(f.h("work/app/vendor")), Rules.artifact)
