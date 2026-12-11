@@ -189,6 +189,8 @@ public struct Guard: Sendable {
     struct Place {
         let names: [String]
         let identities: Set<FileIdentity>
+        /// Identity of the target itself, the last entry.
+        let target: FileIdentity
     }
 
     /// Home is recognised by identity, so letter case and firmlink spellings do not matter.
@@ -198,7 +200,8 @@ public struct Guard: Sendable {
             index < resolved.entries.count - 1
         else { return nil }
         let below = resolved.entries[(index + 1)...]
-        return Place(names: below.map(\.name), identities: Set(below.map(\.identity)))
+        guard let target = below.last?.identity else { return nil }
+        return Place(names: below.map(\.name), identities: Set(below.map(\.identity)), target: target)
     }
 
     static func orRefuse<T>(_ reason: RefusalReason, _ detail: String, _ body: () throws -> T) throws(GuardRefusal) -> T {
@@ -225,9 +228,16 @@ public struct Guard: Sendable {
                 throw GuardRefusal(.denylisted, "path is inside or contains a protected location")
             }
             // Same test by identity, for protected locations reached under another name.
-            let real = try? PathResolver.resolve(homePath + "/" + subtree, followFinal: true, marker: nil)
-            let realIdentities = Set((real?.entries ?? []).map(\.identity))
-            guard realIdentities.isDisjoint(with: place.identities) else {
+            // The target is inside the protected directory when that directory is one of the
+            // target's own path entries, and contains it when the target is one of the protected
+            // directory's path entries. Ancestors the two merely share, such as `Library` for
+            // `Library/Keychains` and `Library/Caches/x`, say nothing.
+            guard let real = try? PathResolver.resolve(homePath + "/" + subtree, followFinal: true, marker: nil),
+                let protectedIdentity = real.entries.last?.identity
+            else { continue }
+            guard !place.identities.contains(protectedIdentity),
+                !real.entries.contains(where: { $0.identity == place.target })
+            else {
                 throw GuardRefusal(.denylisted, "path is inside or contains a protected location")
             }
         }
