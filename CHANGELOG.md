@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.1](https://github.com/token-laundry/lint-trap/compare/v0.2.0...v0.2.1) (2026-12-11)
+
+
+### Fixes
+
+* **app:** say that Full Disk Access must be added again after an update ([#83](https://github.com/token-laundry/lint-trap/issues/83)) ([8db3127](https://github.com/token-laundry/lint-trap/commit/8db31275906dfe076bdd4cb6a3449c555f9ba466))
+* **app:** say when macOS denies a Trash move and point to Full Disk Access ([#81](https://github.com/token-laundry/lint-trap/issues/81)) ([9a49155](https://github.com/token-laundry/lint-trap/commit/9a491559b2724534775178a639ef6cfddad0221d))
+
 ## [0.2.0](https://github.com/token-laundry/lint-trap/compare/v0.1.0...v0.2.0) (2026-12-11)
 
 
