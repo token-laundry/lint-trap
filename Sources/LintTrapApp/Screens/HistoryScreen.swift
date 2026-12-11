@@ -105,7 +105,10 @@ struct HistoryScreen: View {
             presenting: history.pendingRestore
         ) { row in
             Button("Put Back") {
-                Task { await history.restore(row) }
+                Task {
+                    await history.restore(row)
+                    await model.refreshHealthAfterChange()
+                }
             }
             Button("Cancel", role: .cancel) {}
         } message: { row in

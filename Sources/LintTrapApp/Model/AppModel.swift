@@ -114,6 +114,9 @@ final class AppModel {
         }
 
         // Findings that were cleaned or ignored leave every screen, not only the Clean up list.
+        cleanUp.onRunFinished = { [weak self] in
+            Task { await self?.refreshHealthAfterChange() }
+        }
         cleanUp.onFindingsRemoved = { [weak self] ids in
             guard let self else { return }
             self.findings = self.findings.filter { !ids.contains($0.id) }
@@ -152,13 +155,22 @@ final class AppModel {
             healthState = .unavailable
             return
         }
-        healthState = .loading
+        // A reload keeps the numbers on screen instead of flashing the loading state.
+        if health == nil { healthState = .loading }
         do {
             health = try await reporter.report()
             healthState = .loaded
         } catch {
             healthState = .failed(error.localizedDescription)
         }
+    }
+
+    /// Reads the disk again after a cleanup or a Put Back. The volume can take a moment to
+    /// report freed space, so it is read twice.
+    func refreshHealthAfterChange() async {
+        await refreshHealth()
+        try? await Task.sleep(for: .seconds(2))
+        await refreshHealth()
     }
 
     /// Starts a full scan of `scanRoot`, then matches rules against the result.

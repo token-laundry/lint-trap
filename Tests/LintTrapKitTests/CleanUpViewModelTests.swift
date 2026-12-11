@@ -19,6 +19,19 @@ import Testing
 
     // MARK: - The destructive button
 
+    @Test func tellsItsOwnerWhenARunEndsSoFreeSpaceCanBeReadAgain() async {
+        let cleaner = CleanUpRecordingCleaner()
+        let model = model([F.finding("cache")], cleaner: cleaner)
+        var finishedRuns = 0
+        model.onRunFinished = { finishedRuns += 1 }
+        model.review()
+        #expect(finishedRuns == 0, "reviewing a plan runs nothing")
+        model.confirm()
+        await model.waitForRun()
+        #expect(model.phase == .finished)
+        #expect(finishedRuns == 1)
+    }
+
     @Test func destructiveButtonIsDisabledUntilTheDataLossCheckboxIsTicked() async {
         let cleaner = CleanUpRecordingCleaner()
         let model = model([F.finding("cache"), F.volumes], cleaner: cleaner)
