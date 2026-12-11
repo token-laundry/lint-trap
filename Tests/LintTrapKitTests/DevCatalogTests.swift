@@ -50,7 +50,7 @@ import Testing
     }
 
     @Test func tiersAndCategories() throws {
-        let review: Set = ["go.module-cache", "xcode.archives"]
+        let review: Set = ["xcode.archives"]
         let appleDev: Set = ["xcode.derived-data", "xcode.archives"]
         for id in Self.devRuleIds {
             let rule = try rule(id)
@@ -176,11 +176,11 @@ import Testing
 
     // MARK: go.module-cache
 
-    @Test func goModuleCacheMatchesAndIsNotPreselected() async throws {
+    @Test func goModuleCacheMatchesAndIsPreselectedLikeOtherDownloadCaches() async throws {
         let size = try minSize(try rule("go.module-cache"))
         let (finding, paths) = try await matchedPaths("go.module-cache", sizes: ["go/pkg/mod/cache/download": size, "go/bin": size])
         #expect(paths == ["go/pkg/mod"])
-        #expect(!finding.preselected)
+        #expect(finding.preselected)
     }
 
     @Test func goModuleCacheDoesNotMatchBuildCacheOrSources() async throws {

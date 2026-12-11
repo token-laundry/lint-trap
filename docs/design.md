@@ -220,7 +220,7 @@ What ships. `linttrap rules` prints the same list from the catalog itself.
 |---|---|---|
 | AI | updater caches (`*.ShipIt`), HuggingFace `xet` cache | Ollama models, HuggingFace hub, LM Studio models |
 | Containers | | Docker build cache, unused images (dangling included, `docker image prune --all`), stopped containers, unused volumes (each separate, via `docker`), Colima and Lima download caches |
-| Languages | go-build, npm cache, pnpm store prune, pip, uv cache, cargo registry cache, golangci-lint, SwiftPM cache | `~/go/pkg/mod`, stale `node_modules`, `target`, `.venv`, Terraform provider plugins (`.terraform/providers` only) |
+| Languages | go-build, `~/go/pkg/mod` (via `go clean -modcache`), npm cache, pnpm store prune, pip, uv cache, cargo registry cache, golangci-lint, SwiftPM cache | stale `node_modules`, `target`, `.venv`, Terraform provider plugins (`.terraform/providers` only) |
 | Apple dev | DerivedData | Xcode Archives |
 | Package managers | Homebrew download cache (the cache folder only, no `brew cleanup`) | |
 | Apps | Spotify, Slack, Discord, Zoom, VS Code, Adobe media caches | JetBrains system directories (they hold local history) |
