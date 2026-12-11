@@ -49,4 +49,13 @@ public struct Finding: Sendable, Equatable, Identifiable {
 public protocol RuleMatching: Sendable {
     /// Returns findings for every rule that matches. Never changes anything on disk.
     func findings(in tree: SizeTree) async throws -> [Finding]
+    /// The same, plus the rules that gave no answer, such as a tool that is not running.
+    /// The default reports none.
+    func evaluate(_ tree: SizeTree) async throws -> RuleEvaluation
+}
+
+extension RuleMatching {
+    public func evaluate(_ tree: SizeTree) async throws -> RuleEvaluation {
+        RuleEvaluation(findings: try await findings(in: tree), unavailable: [])
+    }
 }

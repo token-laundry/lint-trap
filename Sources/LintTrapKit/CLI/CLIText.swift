@@ -76,14 +76,7 @@ enum CLIText {
         }
     }
 
-    static func reason(_ reason: UnavailableReason) -> String {
-        switch reason {
-        case .toolMissing(let tool): return "\(tool) is not installed"
-        case .commandFailed(let exitCode): return "its command exited with code \(exitCode)"
-        case .launchFailed(let detail): return "its command could not run: \(detail)"
-        case .unparsableOutput: return "its command printed no size"
-        }
-    }
+    static func reason(_ reason: UnavailableReason) -> String { reason.text }
 
     // MARK: - rules
 

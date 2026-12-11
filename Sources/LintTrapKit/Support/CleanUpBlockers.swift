@@ -19,8 +19,14 @@ public struct CleanUpBlockers: Sendable {
     }
 
     /// The reason `finding` cannot be cleaned now, or nil when nothing known stands in the way.
+    /// Whether no action can be planned for `finding` at all. Unlike a running app this does
+    /// not pass by itself, so such a finding is not space the user can get back.
+    public func cannotBePlanned(_ finding: Finding) -> Bool {
+        planBuilder.plan(for: [finding]).plan.actions.isEmpty
+    }
+
     public func reason(for finding: Finding) -> String? {
-        if planBuilder.plan(for: [finding]).plan.actions.isEmpty {
+        if cannotBePlanned(finding) {
             return "The tool that cleans this was not found on this Mac."
         }
         guard !finding.items.isEmpty, let apps = try? runningApps() else { return nil }

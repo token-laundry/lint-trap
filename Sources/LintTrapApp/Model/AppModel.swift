@@ -79,6 +79,14 @@ final class AppModel {
     let scanRoot: URL
 
     var canScan: Bool { services.scanner != nil }
+    /// Rules that gave no answer in the last scan, such as Docker without a running daemon.
+    private(set) var unavailableRules: [UnavailableRule] = []
+
+    /// Findings an action can be planned for. Totals of what can be got back use these.
+    var reclaimableFindings: [Finding] {
+        findings.filter { !cleanUp.unplannable.contains($0.id) }
+    }
+
     var isScanning: Bool {
         if case .scanning = scanState { return true }
         return false
@@ -212,8 +220,9 @@ final class AppModel {
             self.tree = tree
             self.cleanUp.scannedAt = Date()
             do {
-                let found = try await matcher?.findings(in: tree) ?? []
-                self.findings = found.sorted { $0.bytes > $1.bytes }
+                let result = try await matcher?.evaluate(tree) ?? RuleEvaluation(findings: [], unavailable: [])
+                self.unavailableRules = result.unavailable
+                self.findings = result.findings.sorted { $0.bytes > $1.bytes }
                 self.scanState = .finished
             } catch {
                 self.findings = []

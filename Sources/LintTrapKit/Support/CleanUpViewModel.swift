@@ -223,17 +223,23 @@ public final class CleanUpViewModel {
     /// be ticked, and count neither in the totals nor in the plan.
     public private(set) var blocked: [String: String] = [:]
 
+    /// Ids of findings no action can be planned for. They are left out of every total.
+    public private(set) var unplannable: Set<String> = []
+
     public func blocker(for finding: Finding) -> String? { blocked[finding.id] }
 
     /// Asks again which findings are blocked: apps are started and quit while the list is open.
     public func refreshBlockers() {
         var next: [String: String] = [:]
+        var missing: Set<String> = []
         if let blockers {
             for finding in findings {
                 if let reason = blockers.reason(for: finding) { next[finding.id] = reason }
+                if blockers.cannotBePlanned(finding) { missing.insert(finding.id) }
             }
         }
         blocked = next
+        unplannable = missing
         refreshPlannedActionCount()
     }
 

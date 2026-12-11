@@ -383,6 +383,7 @@ Key interfaces, fixed before parallel work starts. The full declarations with th
 ```swift
 protocol Scanning        { func scan(_ root: URL, mode: ScanMode) -> AsyncStream<ScanEvent> }
 protocol RuleMatching    { func findings(in tree: SizeTree) async throws -> [Finding] }
+extension RuleMatching   { func evaluate(_ tree: SizeTree) async throws -> RuleEvaluation }  // findings plus rules that gave no answer; the default reports none
 struct Finding           { let rule: Rule; let items: [Item]; let bytes: Int64; let lastUsed: Date?; let preselected: Bool }
 extension Finding        { var dataLoss: String? { get } }       // from the rule, nil when nothing is lost for good
 struct CleanPlan         { let actions: [CleanAction] }          // built from user selection

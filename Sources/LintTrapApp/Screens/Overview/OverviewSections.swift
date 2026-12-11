@@ -20,7 +20,7 @@ enum ReclaimStatus: Equatable {
         case .scanning: self = .scanning
         case .failed(let message): self = .scanFailed(message)
         case .finished:
-            self = model.services.matcher == nil ? .noRules : .known(OverviewSummary.tierTotals(model.findings))
+            self = model.services.matcher == nil ? .noRules : .known(OverviewSummary.tierTotals(model.reclaimableFindings))
         }
     }
 

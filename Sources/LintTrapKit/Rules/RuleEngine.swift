@@ -10,6 +10,16 @@ public enum UnavailableReason: Sendable, Equatable {
     case launchFailed(String)
     /// The tool's output held no size.
     case unparsableOutput
+
+    /// The reason as the end of a sentence that starts with the rule's name.
+    public var text: String {
+        switch self {
+        case .toolMissing(let tool): "\(tool) is not installed"
+        case .commandFailed(let exitCode): "its command exited with code \(exitCode)"
+        case .launchFailed(let detail): "its command could not run: \(detail)"
+        case .unparsableOutput: "its command printed no size"
+        }
+    }
 }
 
 /// A rule that produced no answer, as opposed to one that matched nothing.
