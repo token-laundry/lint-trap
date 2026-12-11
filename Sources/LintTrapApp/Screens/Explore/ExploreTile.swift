@@ -48,9 +48,9 @@ enum ExploreTileBuilder {
     /// Those kept items still need this share of the view, or they would be slivers.
     static let keptMinimumShareOfView = 0.00125
     /// Height of the name strip on top of a folder tile whose children are drawn.
-    static let headerHeight: CGFloat = 16
+    static let headerHeight: CGFloat = 20
     /// Gap between a folder tile's edge and its children.
-    static let inset: CGFloat = 2
+    static let inset: CGFloat = 4
     /// A folder tile needs at least this much room before its children are drawn inside it.
     static let minimumNestedSide: CGFloat = 36
 

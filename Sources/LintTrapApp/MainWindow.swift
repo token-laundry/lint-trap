@@ -12,11 +12,7 @@ struct MainWindow: View {
         @Bindable var model = model
         @Bindable var onboarding = onboarding
         NavigationSplitView {
-            List(SidebarItem.allCases, selection: $model.selection) { item in
-                Label(item.title, systemImage: item.systemImage)
-                    .tag(item)
-            }
-            .navigationSplitViewColumnWidth(min: 160, ideal: 180)
+            Sidebar()
         } detail: {
             screen(for: model.selection)
                 .navigationTitle(model.selection.title)
