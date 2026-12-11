@@ -67,6 +67,7 @@ public enum RuleIssue: Sendable, Equatable, CustomStringConvertible {
     case removalCommandNotAllowed
     case invalidFallback
     case commandRuleNeedsCommandRemoval
+    case orphanNeedsReviewAndTrash
 
     public var description: String {
         switch self {
@@ -93,6 +94,7 @@ public enum RuleIssue: Sendable, Equatable, CustomStringConvertible {
         case .removalCommandNotAllowed: "remove `command` is only allowed when the kind is `command`"
         case .invalidFallback: "fallback is only allowed for kind `command` and must be `delete` or `trash`"
         case .commandRuleNeedsCommandRemoval: "a rule detected by command can only be removed by command"
+        case .orphanNeedsReviewAndTrash: "an orphan rule must have tier `review` and remove kind `trash`"
         }
     }
 }
@@ -139,6 +141,7 @@ public enum RuleValidator {
 
         issues += detectIssues(rule.detect)
         issues += removalIssues(rule.remove, detect: rule.detect)
+        issues += OrphanMatcher.ruleIssues(rule)
         return issues
     }
 
