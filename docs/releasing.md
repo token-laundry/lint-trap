@@ -96,6 +96,54 @@ To test the packaging itself, `make release-local` runs the same script as the r
 
 Same flow. `fix:` PR into `main`, merge the release PR. There is no separate hotfix branch because there is no second line of development.
 
+## First release
+
+One-time steps for a person with admin rights on the repository. Nothing in this repository changes settings, creates repositories or stores secrets. Do them in this order.
+
+### Before the release PR exists
+
+1. **Let the workflow open pull requests.** Settings > Actions > General > Workflow permissions: turn on "Allow GitHub Actions to create and approve pull requests". Without it the `Release PR` job fails when release-please tries to open the PR. The organization has the same switch, and it has to allow it first. After changing it, rerun the failed `Release` run or merge any PR into `main`.
+2. **Keep immutable releases off.** Settings > General > Releases: leave "Enable release immutability" off. release-please publishes the GitHub Release first, and the `publish` job uploads the artifacts to it afterwards. An immutable release refuses those uploads.
+3. **Add a ruleset on `main`.** Settings > Rules > Rulesets > New branch ruleset, targeting the default branch, enforcement Active:
+   - Require a pull request before merging, with squash as the only allowed merge method
+   - Require status checks to pass: `Build and test` and `PR title`. These are the job names in `ci.yml`
+   - Require linear history
+   - Block force pushes
+   - Restrict deletions
+
+   No bypass is needed for the release workflow. It never pushes to `main`: it pushes the release branch and the tag, and the release itself is a PR merged by a person.
+4. **Optional: the Homebrew tap.** Create `token-laundry/homebrew-tap` and the `HOMEBREW_TAP_TOKEN` secret as described in [packaging/homebrew/README.md](../packaging/homebrew/README.md#one-time-setup). Without the secret the `tap` job passes and does nothing, and the cask can be copied to the tap by hand later.
+
+### The release PR
+
+5. **Check the version.** The manifest starts at `0.0.0`. With `bump-minor-pre-major` a `feat` commit bumps the minor version, so the first release PR is `chore(main): release 0.1.0`. If it proposes anything else, stop and find out why before merging.
+6. **Get CI to run on it.** A pull request opened with the default `GITHUB_TOKEN` does not trigger workflows, so the release PR shows no checks and the ruleset blocks the merge. Close the PR and reopen it: the reopen event comes from a person and starts `ci.yml`. Do the same after release-please pushed new commits to the PR, because those pushes do not trigger CI either.
+
+   ```bash
+   gh pr close <number> --repo token-laundry/lint-trap
+   gh pr reopen <number> --repo token-laundry/lint-trap
+   ```
+
+7. **Run the manual checklist.** Go through [manual-test.md](manual-test.md) on the build of that commit and put the result in a comment on the release PR.
+8. **Merge the release PR** with squash. That is the release.
+
+### After the merge
+
+9. Watch the `Release` run: `Release PR`, `Build and sign`, `Attest and publish`, `Bump the Homebrew cask`. If the macOS job is not picked up, see [Known weakness](#known-weakness-hosted-macos-runners).
+10. Verify the published dmg:
+
+    ```bash
+    gh release download vX.Y.Z --repo token-laundry/lint-trap --dir /tmp/lint-trap-release
+    cd /tmp/lint-trap-release
+    shasum -a 256 -c SHA256SUMS
+    gh attestation verify LintTrap-X.Y.Z.dmg --repo token-laundry/lint-trap
+    ```
+
+11. Finish section 12 of [manual-test.md](manual-test.md) on the downloaded dmg.
+12. If the tap is set up, merge the `lint-trap X.Y.Z` PR in `token-laundry/homebrew-tap`.
+
+Steps 5 to 12 repeat for every release. Steps 1 to 4 are done once.
+
 ## CI
 
 | Workflow | Trigger | Does |
@@ -110,3 +158,12 @@ Workflow rules:
 - `persist-credentials: false` on checkout unless the job has to push.
 - The PR title check is a short script in the repo, not a third-party action.
 - One secret: `HOMEBREW_TAP_TOKEN`, a fine-grained token that can write to the tap repository only. Only the `tap` job reads it. Developer ID signing will add more later.
+
+### Known weakness: hosted macOS runners
+
+GitHub-hosted macOS runners are sometimes not assigned in time. The job waits in the queue and fails after about 15 minutes with "The job was not acquired by Runner of type hosted", before any step ran. It says nothing about the change.
+
+- On a PR or on `main`: rerun the failed job (`gh run rerun <run id> --failed --repo token-laundry/lint-trap`, or "Re-run failed jobs" in the Actions tab).
+- In the `Release` run after a release PR was merged: rerun the failed jobs of that same run. The tag and the GitHub Release already exist, and release-please does not run again, so the build continues from `Build and sign` with the outputs of the first attempt. Do not create a new tag or a new release by hand.
+
+Nothing in the workflows retries this on its own.
