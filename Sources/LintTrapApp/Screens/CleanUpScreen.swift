@@ -162,6 +162,11 @@ struct CleanUpScreen: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
+                } else if cleanUp.scanIsTooOld {
+                    Text("This scan is more than a day old. Scan again before cleaning.")
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                        .lineLimit(1)
                 } else if let note = CleanUpText.actionCountNote(
                     findingCount: cleanUp.totals.count, actionCount: cleanUp.plannedActionCount)
                 {
