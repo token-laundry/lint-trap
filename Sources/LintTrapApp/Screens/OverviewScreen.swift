@@ -10,30 +10,78 @@ struct OverviewScreen: View {
     /// Shown in fake data mode, and when the boot volume has no readable name.
     static let fallbackVolumeName = "Macintosh HD"
 
+    /// Content width from which the sections sit in two columns instead of one.
+    static let twoColumnWidth: CGFloat = 980
+    /// Widest the content grows. Beyond this the bars and text lines get too long to read.
+    static let maxContentWidth: CGFloat = 1440
+
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 28) {
-                if model.health?.smart == .failing {
-                    SmartFailingBanner()
+        GeometryReader { proxy in
+            ScrollView {
+                Group {
+                    if proxy.size.width >= Self.twoColumnWidth {
+                        VStack(alignment: .leading, spacing: 28) {
+                            banner
+                            healthSection
+                            HStack(alignment: .top, spacing: 40) {
+                                VStack(alignment: .leading, spacing: 28) {
+                                    reclaimSection
+                                    detailsSection
+                                    Divider()
+                                    ScanStatusSection()
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                VStack(alignment: .leading, spacing: 28) {
+                                    growersSection
+                                    categorySection
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                        }
+                    } else {
+                        VStack(alignment: .leading, spacing: 28) {
+                            banner
+                            healthSection
+                            reclaimSection
+                            growersSection
+                            categorySection
+                            detailsSection
+                            Divider()
+                            ScanStatusSection()
+                        }
+                    }
                 }
-                healthSection
-                reclaimSection
-                GrowersSection(growers: model.health?.topGrowers ?? [])
-                CategorySection(shares: categoryShares, unavailableReason: reclaim.categoryReason)
-                if let report = model.health {
-                    DiskDetailsSection(report: report)
-                }
-                Divider()
-                ScanStatusSection()
+                .padding(24)
+                .frame(maxWidth: Self.maxContentWidth, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(24)
-            .frame(maxWidth: 760, alignment: .leading)
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .task { volumeName = Self.readVolumeName(fake: model.isFakeData) }
     }
 
     // MARK: Sections
+
+    @ViewBuilder
+    private var banner: some View {
+        if model.health?.smart == .failing {
+            SmartFailingBanner()
+        }
+    }
+
+    private var growersSection: some View {
+        GrowersSection(growers: model.health?.topGrowers ?? [])
+    }
+
+    private var categorySection: some View {
+        CategorySection(shares: categoryShares, unavailableReason: reclaim.categoryReason)
+    }
+
+    @ViewBuilder
+    private var detailsSection: some View {
+        if let report = model.health {
+            DiskDetailsSection(report: report)
+        }
+    }
 
     @ViewBuilder
     private var healthSection: some View {
