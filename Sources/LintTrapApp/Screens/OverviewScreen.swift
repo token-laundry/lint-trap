@@ -175,7 +175,7 @@ struct OverviewScreen: View {
         return OverviewSummary.categoryShares(findings: model.findings, scannedBytes: tree.root.bytes)
     }
 
-    private static func readVolumeName(fake: Bool) -> String {
+    static func readVolumeName(fake: Bool) -> String {
         if fake { return fallbackVolumeName }
         let values = try? URL(fileURLWithPath: "/").resourceValues(forKeys: [.volumeLocalizedNameKey])
         return values?.volumeLocalizedName ?? fallbackVolumeName

@@ -8,6 +8,8 @@ struct ExploreTreemap: View {
     let onPrimaryAction: (SizeNode) -> Void
 
     private static let log = Logger(subsystem: "dev.tokenlaundry.linttrap", category: "explore")
+    /// The tile under the pointer. It is lifted a little so it is clear what a click would pick.
+    @State private var hoveredID: String?
 
     var body: some View {
         GeometryReader { proxy in
@@ -15,11 +17,17 @@ struct ExploreTreemap: View {
             let selectedID = navigator.selectedID
             Canvas(rendersAsynchronously: false) { context, _ in
                 let start = ContinuousClock.now
-                Self.draw(tiles, selectedID: selectedID, in: &context)
+                Self.draw(tiles, selectedID: selectedID, hoveredID: hoveredID, in: &context)
                 let elapsed = ContinuousClock.now - start
                 Self.log.debug("draw: \(tiles.count) tiles in \(Double(elapsed.components.attoseconds) / 1e15 + Double(elapsed.components.seconds) * 1000) ms")
             }
             .contentShape(Rectangle())
+            .onContinuousHover { phase in
+                switch phase {
+                case .active(let point): hoveredID = ExploreTileBuilder.hit(tiles, at: point)?.id
+                case .ended: hoveredID = nil
+                }
+            }
             .gesture(
                 SpatialTapGesture(count: 2)
                     .onEnded { value in
@@ -55,45 +63,79 @@ struct ExploreTreemap: View {
 
     // MARK: Drawing
 
-    static func fill(for tile: ExploreTile) -> Color {
+    /// Corner radius of a top level tile, and of the tiles inside it.
+    static let groupRadius: CGFloat = 7
+    static let tileRadius: CGFloat = 4
+
+    /// The base color of a tile: its rule tier, or the color of its top level folder.
+    static func baseColor(for tile: ExploreTile) -> Color {
         switch tile.tier {
-        case .safe: Tier.safe.color.opacity(tile.level == 1 ? 0.45 : 0.6)
-        case .review: Tier.review.color.opacity(tile.level == 1 ? 0.45 : 0.6)
-        case .manual, nil:
-            if let index = tile.colorIndex {
-                if case .other = tile.content {
-                    ExplorePalette.color(index).opacity(0.14)
-                } else {
-                    ExplorePalette.color(index).opacity(tile.level == 1 ? 0.28 : 0.5)
-                }
-            } else {
-                Color.gray.opacity(0.12)
-            }
+        case .safe: Tier.safe.color
+        case .review: Tier.review.color
+        case .manual, nil: tile.colorIndex.map(ExplorePalette.color) ?? .gray
         }
     }
 
-    private static func draw(_ tiles: [ExploreTile], selectedID: String?, in context: inout GraphicsContext) {
-        let separator = Color(nsColor: .windowBackgroundColor)
-        var selectedRect: CGRect?
+    /// How strong a tile's color is. A folder that shows its children is a faint frame around
+    /// them. Among siblings the largest is the strongest and each next one a step lighter, so
+    /// a folder reads as separate items instead of one slab.
+    static func strength(for tile: ExploreTile, rank: Int) -> Double {
+        if case .other = tile.content { return 0.16 }
+        if tile.headerRect != nil { return 0.16 }
+        let matched = tile.tier == .safe || tile.tier == .review
+        let top = matched ? 0.78 : 0.66
+        return max(0.34, top - Double(rank) * 0.06)
+    }
+
+    static func fill(for tile: ExploreTile) -> Color {
+        baseColor(for: tile).opacity(strength(for: tile, rank: 0))
+    }
+
+    private static func draw(
+        _ tiles: [ExploreTile], selectedID: String?, hoveredID: String?, in context: inout GraphicsContext
+    ) {
+        var selected: Path?
+        var ranks: [String: Int] = [:]
 
         for tile in tiles {
-            let rect = tile.rect.insetBy(dx: 0.5, dy: 0.5)
-            guard rect.width > 0, rect.height > 0 else { continue }
-            let shape = Path(rect)
-            context.fill(shape, with: .color(fill(for: tile)))
-            context.stroke(shape, with: .color(separator), lineWidth: 1)
-            if tile.id == selectedID { selectedRect = rect }
+            let isGroup = tile.headerRect != nil
+            // Gaps instead of lines: each tile gives up a little room on every side.
+            let rect = tile.rect.insetBy(dx: tile.level == 1 ? 1.5 : 1, dy: tile.level == 1 ? 1.5 : 1)
+            guard rect.width > 1, rect.height > 1 else { continue }
+            let radius = min(isGroup || tile.level == 1 ? groupRadius : tileRadius, min(rect.width, rect.height) / 3)
+            let shape = Path(roundedRect: rect, cornerRadius: radius, style: .continuous)
+
+            let rankKey = "\(tile.level)-\(tile.colorIndex ?? -1)"
+            let rank = isGroup ? 0 : ranks[rankKey, default: 0]
+            if !isGroup, tile.node != nil { ranks[rankKey] = rank + 1 }
+
+            let color = baseColor(for: tile)
+            let strength = strength(for: tile, rank: rank)
+            if isGroup {
+                context.fill(shape, with: .color(color.opacity(strength)))
+            } else {
+                // Lighter at the top, so a tile reads as a surface and not as a flat block.
+                context.fill(
+                    shape,
+                    with: .linearGradient(
+                        Gradient(colors: [color.opacity(min(1, strength + 0.12)), color.opacity(strength)]),
+                        startPoint: CGPoint(x: rect.midX, y: rect.minY), endPoint: CGPoint(x: rect.midX, y: rect.maxY)))
+            }
+            if tile.id == hoveredID, tile.id != selectedID {
+                context.fill(shape, with: .color(.white.opacity(isGroup ? 0.06 : 0.14)))
+                context.stroke(shape, with: .color(.primary.opacity(0.35)), lineWidth: 1)
+            }
+            if tile.id == selectedID { selected = shape }
 
             // Folders with children inside label their header strip; other tiles label their top.
-            let labelRect = (tile.headerRect ?? rect).insetBy(dx: 4, dy: 2)
+            let labelRect = (tile.headerRect ?? rect).insetBy(dx: 6, dy: isGroup ? 1 : 4)
             guard labelRect.width >= 28, labelRect.height >= 11 else { continue }
             if tile.level == 2, rect.height < 18 { continue }
             drawLabel(for: tile, in: labelRect, context: &context)
         }
 
-        if let selectedRect {
-            let ring = Path(selectedRect.insetBy(dx: 1, dy: 1))
-            context.stroke(ring, with: .color(.accentColor), lineWidth: 3)
+        if let selected {
+            context.stroke(selected, with: .color(.accentColor), lineWidth: 3)
         }
     }
 
@@ -108,6 +150,17 @@ struct ExploreTreemap: View {
             let resolved = context.resolve(text)
             let measured = resolved.measure(in: CGSize(width: CGFloat.greatestFiniteMagnitude, height: rect.height))
             return measured.width <= rect.width && measured.height <= rect.height + 2 ? resolved : nil
+        }
+
+        // A roomy tile without children: the name, and the size on a line of its own.
+        if tile.headerRect == nil, rect.height >= 34, rect.width >= 48, let title = fits(name(tile.name)) {
+            context.draw(title, at: CGPoint(x: rect.minX, y: rect.minY), anchor: .topLeading)
+            let line = title.measure(in: rect.size).height
+            let sizeText = context.resolve(Text(ByteFormat.string(tile.bytes)).font(.caption2).foregroundStyle(.secondary))
+            if sizeText.measure(in: rect.size).width <= rect.width {
+                context.draw(sizeText, at: CGPoint(x: rect.minX, y: rect.minY + line + 1), anchor: .topLeading)
+            }
+            return
         }
 
         var label: GraphicsContext.ResolvedText?
