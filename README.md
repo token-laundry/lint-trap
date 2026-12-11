@@ -1,21 +1,48 @@
+<div align="center">
+
+<img src="assets/app-icon.svg" width="128" height="128" alt="Lint Trap icon">
+
 # Lint Trap
 
-A macOS app that tells you how healthy your disk is, what is eating it, and what you can safely get back. It recommends and explains. You approve every cleanup.
+**See how healthy your Mac's disk is, what is filling it, and what you can safely get back.**
 
-Status: pre-release. The app is signed ad hoc and not notarized by Apple, so a downloaded copy needs one extra step on first launch. Expect rough edges, and keep a backup.
+It recommends and explains. You approve every cleanup.
 
-## What it does
+[![Latest release](https://img.shields.io/github/v/release/token-laundry/lint-trap)](https://github.com/token-laundry/lint-trap/releases/latest)
+[![CI](https://github.com/token-laundry/lint-trap/actions/workflows/ci.yml/badge.svg)](https://github.com/token-laundry/lint-trap/actions/workflows/ci.yml)
+[![License](https://img.shields.io/github/license/token-laundry/lint-trap)](LICENSE)
 
-- Shows the disk state (Healthy, Tight or Critical), free space, a forecast of when the disk fills up, what grew most this week, and the SMART status of the internal disk.
-- Scans your home folder and matches it against a catalog of rules: build and package caches, AI model weights, container data, browser and app caches, old installers, stale project folders, leftovers of removed apps.
-- Sorts findings into two tiers. Safe comes back by itself. Review comes back at a cost, such as a download or a rebuild.
-- Says for every finding why it is there, how it comes back, and the exact paths or the exact command that will run.
-- Lets you explore the home folder as a treemap next to an outline sorted by size.
-- Keeps a history of free space and a log of every action, with Put Back for what went to the Trash.
-- Sits in the menu bar as a small gauge, and can notify you when the disk gets tight.
-- Offers the same scan and cleanup as a command line tool, `linttrap`.
+[Download](https://github.com/token-laundry/lint-trap/releases/latest) · [Install guide](docs/install.md) · [How it stays safe](#how-it-stays-safe) · [Add a rule](#contribute-a-rule)
 
-## What it does not do
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/overview-dark.png"><img src="docs/images/overview-light.png" alt="The Overview screen: disk state, free space, a forecast, what can be reclaimed and what grew most this week"></picture>
+
+</div>
+
+Native macOS app, free and open source. macOS 14 or newer, Apple silicon or Intel. No account, no network, no admin password.
+
+> [!NOTE]
+> Lint Trap is young. The app is signed ad hoc and not notarized by Apple, so a downloaded copy needs [one extra step](#install) on first launch. Expect rough edges, and keep a backup.
+
+The screenshots show the app's built-in sample data, not a real disk.
+
+## A quick look
+
+| Clean up | Explore | History |
+|:--:|:--:|:--:|
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/cleanup-dark.png"><img src="docs/images/cleanup-light.png" alt="The Clean up screen with findings grouped into Safe and Review"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/explore-dark.png"><img src="docs/images/explore-light.png" alt="The Explore screen: a treemap of the home folder next to a list sorted by size"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/history-dark.png"><img src="docs/images/history-light.png" alt="The History screen: free space over time and a log of every cleanup"></picture> |
+| Findings in two tiers, each with a reason and the exact paths. | Your home folder as a treemap, coloured to match the list. | Free space over time and every action, with Put Back. |
+
+## What you get
+
+- **A plain answer about your disk.** Healthy, Tight or Critical, with free space, a forecast of when it fills up, what grew most this week, and the SMART status of the internal disk.
+- **Findings you can understand.** A scan matches your home folder against a catalog of rules: build and package caches, AI model weights, container data, browser and app caches, old installers, stale project folders, leftovers of removed apps. Every finding says why it is there, how it comes back, and the exact paths or command that would run.
+- **Two honest tiers.** Safe comes back by itself. Review comes back at a cost, such as a download or a rebuild.
+- **A map of the rest.** Explore shows the home folder as a treemap next to an outline sorted by size.
+- **A record of everything.** History keeps free space over time and a log of every action, with Put Back for what went to the Trash.
+- **A gauge in the menu bar**, and a notification when the disk gets tight, if you want one.
+- **The same thing in a terminal**, as `linttrap`.
+
+## What it will not do
 
 - Delete anything without your click on a sheet that lists the exact items.
 - Ask for an admin password, install a helper or run anything as root.
@@ -24,21 +51,17 @@ Status: pre-release. The app is signed ad hoc and not notarized by Apple, so a d
 
 ## Install
 
-macOS 14 or newer, Apple silicon or Intel. The full guide, with first launch, Full Disk Access and uninstall, is [docs/install.md](docs/install.md).
+The full guide, with first launch, Full Disk Access and uninstall, is [docs/install.md](docs/install.md).
 
-**From source.** Needs Xcode 16 or newer and [XcodeGen](https://github.com/yonaskolb/XcodeGen). A local build opens without a Gatekeeper prompt.
+### Download
 
-```bash
-git clone https://github.com/token-laundry/lint-trap.git
-cd lint-trap
-make install   # the app to /Applications, linttrap to ~/.local/bin, its rules to ~/.local/share/linttrap
-```
+1. Get `LintTrap-X.Y.Z.dmg` from the [latest release](https://github.com/token-laundry/lint-trap/releases/latest) and drag the app to Applications.
+2. Open it once. macOS blocks it because the app is not notarized.
+3. Allow it under System Settings > Privacy & Security > Open Anyway, or run:
 
-**From a release.** Once the first release is published: download `LintTrap-X.Y.Z.dmg` from the [release page](https://github.com/token-laundry/lint-trap/releases/latest), drag the app to Applications, then allow it once under System Settings > Privacy & Security > Open Anyway, or run:
-
-```bash
-xattr -dr com.apple.quarantine /Applications/LintTrap.app
-```
+   ```bash
+   xattr -dr com.apple.quarantine /Applications/LintTrap.app
+   ```
 
 To check that the download was built by this repository's release workflow:
 
@@ -46,7 +69,19 @@ To check that the download was built by this repository's release workflow:
 gh attestation verify LintTrap-X.Y.Z.dmg --repo token-laundry/lint-trap
 ```
 
-**With Homebrew.** Once the tap exists:
+### Build from source
+
+Needs Xcode 16 or newer and [XcodeGen](https://github.com/yonaskolb/XcodeGen). A local build opens without a Gatekeeper prompt.
+
+```bash
+git clone https://github.com/token-laundry/lint-trap.git
+cd lint-trap
+make install   # the app to /Applications, linttrap to ~/.local/bin, its rules to ~/.local/share/linttrap
+```
+
+### Homebrew
+
+Not available yet. Once the tap exists:
 
 ```bash
 brew install --cask token-laundry/tap/lint-trap
@@ -81,7 +116,7 @@ linttrap clean --rule <id> --yes   # carry out the plan for the named rules
 - A plan that loses data for good needs `--accept-data-loss` on top of `--yes`.
 - Exit codes: 0 ok, 1 error, 2 refused by the guard.
 
-## Safety model
+## How it stays safe
 
 - Nothing is removed without an explicit click on a sheet that lists exact paths, commands and sizes. That sheet holds the only destructive button in the app.
 - Safe findings are pre-selected. Review findings never are. Findings that lose data for good carry a warning, and the sheet keeps its button disabled until you tick "I understand this cannot be undone".
