@@ -32,6 +32,8 @@ final class AppModel {
     // MARK: Navigation
 
     var selection: SidebarItem = .overview
+    /// Path of an item Explore should select when it is shown next. Explore clears it.
+    var exploreReveal: String?
     /// Tier the Clean up screen shows. Set by the Overview cards, nil shows all.
     var cleanUpTierFilter: Tier? {
         get { cleanUp.tierFilter }
@@ -85,6 +87,18 @@ final class AppModel {
     /// Findings an action can be planned for. Totals of what can be got back use these.
     var reclaimableFindings: [Finding] {
         findings.filter { !cleanUp.unplannable.contains($0.id) }
+    }
+
+    /// The largest things in the last scan that no rule covers.
+    var uncovered: [UncoveredItem] {
+        guard let tree else { return [] }
+        return UncoveredSpace.largest(in: tree, findings: findings)
+    }
+
+    /// Shows `item` selected in Explore.
+    func showInExplore(_ item: UncoveredItem) {
+        exploreReveal = item.id
+        selection = .explore
     }
 
     var isScanning: Bool {

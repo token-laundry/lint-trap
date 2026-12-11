@@ -25,12 +25,14 @@ struct OverviewScreen: View {
                                 VStack(alignment: .leading, spacing: Layout.sectionSpacing) {
                                     reclaimSection
                                     detailsSection
+                                    uncoveredSection
                                     Divider()
                                     ScanStatusSection()
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 VStack(alignment: .leading, spacing: Layout.sectionSpacing) {
                                     growersSection
+                                    trendsSection
                                     categorySection
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -42,7 +44,9 @@ struct OverviewScreen: View {
                             healthSection
                             reclaimSection
                             growersSection
+                            trendsSection
                             categorySection
+                            uncoveredSection
                             detailsSection
                             Divider()
                             ScanStatusSection()
@@ -67,6 +71,21 @@ struct OverviewScreen: View {
 
     private var growersSection: some View {
         GrowersSection(growers: model.health?.topGrowers ?? [])
+    }
+
+    @ViewBuilder
+    private var trendsSection: some View {
+        if let trends = model.health?.trends, !trends.isEmpty {
+            TrendsSection(trends: trends)
+        }
+    }
+
+    @ViewBuilder
+    private var uncoveredSection: some View {
+        let items = model.uncovered
+        if !items.isEmpty {
+            UncoveredSection(items: items, home: model.scanRoot) { model.showInExplore($0) }
+        }
     }
 
     private var categorySection: some View {
