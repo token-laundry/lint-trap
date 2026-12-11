@@ -101,7 +101,7 @@ Honest note: if all you want is free cleanup today, `brew install mole` does it.
 | Permissions | Works without Full Disk Access, asks for it in onboarding, shows what is hidden without it | Degrades instead of blocking |
 | Dependencies | None | Principle 4 |
 | Rule format | JSON, one file per rule, bundled, validated in CI | No YAML parser dependency |
-| Storage | `~/Library/Application Support/LintTrap/`: `history.jsonl`, `settings.json`, `ignore.json`. Log in `~/Library/Logs/LintTrap/actions.jsonl` | Plain files, no database |
+| Storage | `~/Library/Application Support/LintTrap/`: `history.jsonl`, `settings.json`, `ignore.json`, `background.json` (when the daily quick scan last ran and which notifications were already sent). Log in `~/Library/Logs/LintTrap/actions.jsonl` | Plain files, no database |
 | Updates | Version check against GitHub Releases, link to release. No Sparkle in v1 | Fewer moving parts. `brew upgrade` covers it |
 | Releases | Built and published by GitHub Actions from `main`, see [releasing.md](releasing.md) | No release is ever built on a laptop |
 | Icon | Dryer drum: the door ring doubles as the disk usage gauge, same shape in the menu bar | One mark for the app and the live indicator |
@@ -154,6 +154,19 @@ Shown next to it:
 
 Every item shows: size, last used, why it is in this tier, how it comes back, exact path or command.
 
+### Rules that lose data
+
+Some Review rules remove data that cannot be brought back by a download or a rebuild, for example the contents of Docker volumes. Such a rule carries a `dataLoss` sentence that says what is gone for good. The rules stay available, and the user is told exactly what is lost before approving.
+
+- A rule with `dataLoss` must be tier Review and its removal may not have a `delete` fallback. The validator refuses the catalog otherwise.
+- Its finding is never pre-selected, whatever the caller asks for. `Finding.dataLoss` carries the text to the app and the CLI.
+- The field is for loss that happens when the cleanup runs. A rule that moves items to the Trash does not set it, even when the item cannot be recreated (Xcode archives, JetBrains local history): the items can be put back until the Trash is emptied, and emptying it is the `system.trash` rule, which does set it.
+- Clean up list: a row with `dataLoss` carries a visible warning label.
+- Confirmation sheet: each such action shows its `dataLoss` text next to it. The destructive button stays disabled until a separate checkbox "I understand this cannot be undone" is ticked. The checkbox appears only when the plan contains such an action.
+- CLI `clean`: prints the text in the plan and needs `--accept-data-loss` in addition to `--yes`. `--yes` alone refuses a plan with such an action.
+
+The model and the validator are in place. The list label, the sheet and the CLI flag are built on `Finding.dataLoss` and are the contract for that work.
+
 ### Hard guarantees in the delete engine
 
 - Target's resolved real path must be inside the user's home and inside a root declared by the rule. Symlinks are never followed.
@@ -190,6 +203,8 @@ Detect kinds:
 - `orphan`: folders in `~/Library/{Application Support,Caches,Containers,Group Containers,Preferences,Logs,Saved Application State,HTTPStorages,WebKit}` named after a bundle id that matches no installed app (Spotlight `kMDItemCFBundleIdentifier` plus a scan of `/Applications` and `~/Applications`). Always Review tier, always Trash, never pre-selected. Skipped: `com.apple.*`, names that are not bundle ids, anything modified in the last 30 days, bundle ids of installed Homebrew formulae and running processes, group containers whose team id or app group belongs to an installed app. An installed app also covers ids that extend its bundle id, ids it extends, and ids that share its first two parts (`com.example.shared` next to `com.example.app`). Helper apps and extensions inside bundles count as installed. When neither Spotlight nor the scan yields a list, or the running processes cannot be listed, nothing is reported.
 
 Remove kinds: `delete` (permanent), `trash`, `command`.
+
+`dataLoss` is optional: one plain sentence that says what is gone for good when the rule runs, such as `"dataLoss": "Everything stored in the removed volumes is deleted for good, such as the data of local databases."`. When present it must not be empty, the tier must be `review` and `remove.fallback` must not be `delete`. Leave it out when the data comes back by a download or a rebuild, and when the rule removes by `trash`. See section 7.
 
 Paths are matched per component with `fnmatch` globs (`*`, `?`, `[...]`); a leading `.` is never matched by a wildcard and `**` is not supported. The catalog loader reads every `*.json` file in `Resources/rules/`, the file name must be `<id>.json`, and one invalid file fails the whole catalog.
 
@@ -285,11 +300,16 @@ Free space over time (Swift Charts), stacked area by category, and the action lo
 
 ### Menu bar
 
-Small ring gauge. Popover: state, free space, reclaimable Safe total, top grower, "Open Lint Trap". No cleaning from the menu bar.
+Small ring gauge. Popover: state, free space, reclaimable Safe total, top grower, "Open Lint Trap". No cleaning from the menu bar. The ring fills with the used share of the disk and turns orange when Tight and red when Critical. "Open at login" in Settings registers the app as a login item through `SMAppService`, off by default.
 
 ### Notifications
 
-Only on state change (to Tight or Critical) and when a single category grows more than 10 GB in 7 days. Off switch in Settings.
+Only on state change (to Tight or Critical) and when a single category grows more than 10 GB in 7 days. Off switch in Settings. Asked for permission the first time there is something to post, not at launch.
+
+- State: only when it got worse since the last check. A recovery is silent, and the same state is announced at most once a day.
+- Growth: once per 7 days for the same rule or folder.
+
+A check runs every 15 minutes while the app is open. Once a day it also runs a quick scan of the rule locations and appends the bytes per rule to the history. The scan only reads.
 
 ### Onboarding
 
@@ -332,6 +352,7 @@ Key interfaces, fixed before parallel work starts. The full declarations with th
 protocol Scanning        { func scan(_ root: URL, mode: ScanMode) -> AsyncStream<ScanEvent> }
 protocol RuleMatching    { func findings(in tree: SizeTree) async throws -> [Finding] }
 struct Finding           { let rule: Rule; let items: [Item]; let bytes: Int64; let lastUsed: Date?; let preselected: Bool }
+extension Finding        { var dataLoss: String? { get } }       // from the rule, nil when nothing is lost for good
 struct CleanPlan         { let actions: [CleanAction] }          // built from user selection
 protocol Cleaning        { func execute(_ plan: CleanPlan, dryRun: Bool) -> AsyncStream<ActionResult> }
 protocol HealthReporting { func report() async throws -> HealthReport }

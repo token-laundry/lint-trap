@@ -12,5 +12,6 @@
   "remove": { "kind": "command", "command": ["docker", "image", "prune", "--all", "--force"] },
   "why": "Images that no container uses, running or stopped. Dangling images are part of this.",
   "restore": "docker pull or the next build fetches or rebuilds an image when it is needed again.",
+  "dataLoss": "Images that were built, committed or loaded on this Mac and never pushed to a registry are deleted for good. They cannot be pulled again.",
   "minSize": "1GB"
 }

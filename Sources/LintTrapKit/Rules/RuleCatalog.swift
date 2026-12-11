@@ -117,6 +117,7 @@ public struct RuleCatalog: Sendable, Equatable {
 
     private static let ruleKeys: Set<String> = [
         "id", "name", "category", "tier", "detect", "remove", "why", "restore", "minSize",
+        "dataLoss",
     ]
     private static let requiredRuleKeys: [String] = ["id", "name", "category", "tier", "detect", "remove", "why", "restore"]
     private static let detectKeys: Set<String> = [

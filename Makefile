@@ -3,7 +3,7 @@ APP_DIR ?= /Applications
 DERIVED := build/DerivedData
 APP := build/LintTrap.app
 
-.PHONY: build test project app install clean
+.PHONY: build test project app install release-local clean
 
 build:
 	swift build
@@ -28,6 +28,10 @@ install: app
 	mkdir -p "$(PREFIX)/bin"
 	cp .build/release/linttrap "$(PREFIX)/bin/linttrap"
 	@echo "Installed LintTrap.app to $(APP_DIR) and linttrap to $(PREFIX)/bin"
+
+# Builds the release artifacts into build/dist, as the release workflow does.
+release-local:
+	scripts/release-build.sh
 
 clean:
 	rm -rf .build build LintTrap.xcodeproj

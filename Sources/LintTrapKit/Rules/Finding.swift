@@ -27,14 +27,17 @@ public struct Finding: Sendable, Equatable, Identifiable {
     public let lastUsed: Date?
     /// Whether the finding starts selected in the Clean up list.
     /// Only safe tier findings may be, and fresh project artifacts never are.
+    /// Always false when the rule has `dataLoss`, whatever the caller passed.
     public let preselected: Bool
+    /// What is gone for good when this finding is cleaned, from the rule's `dataLoss`. Nil when nothing is.
+    public var dataLoss: String? { rule.dataLoss }
 
     public init(rule: Rule, items: [Item], bytes: Int64, lastUsed: Date?, preselected: Bool) {
         self.rule = rule
         self.items = items
         self.bytes = bytes
         self.lastUsed = lastUsed
-        self.preselected = preselected
+        self.preselected = preselected && rule.dataLoss == nil
     }
 }
 
