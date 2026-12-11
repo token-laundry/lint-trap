@@ -89,12 +89,22 @@ public struct ArtifactMatcher: Sendable {
                     // An artifact of some rule. Nothing inside it is looked at.
                     if claims(rule, name: name, in: directory), isRemovable(child) {
                         let lastChange = probe.newestChange(in: directory.url, skipping: skipping)
-                        found.append(
-                            ArtifactMatch(
-                                item: Item(url: child.url, bytes: child.bytes, inode: child.inode, modified: child.modified),
-                                project: directory.url,
-                                lastChange: lastChange,
-                                isStale: lastChange.map { $0 <= cutoff } ?? false))
+                        // With `subpaths` only those directories inside the artifact are offered.
+                        let subpaths = rule.detect.subpaths ?? []
+                        let targets =
+                            subpaths.isEmpty
+                            ? [child]
+                            : child.children.filter {
+                                $0.isDirectory && subpaths.contains($0.url.lastPathComponent) && !Self.holdsGitEntry($0)
+                            }
+                        for target in targets {
+                            found.append(
+                                ArtifactMatch(
+                                    item: Item(url: target.url, bytes: target.bytes, inode: target.inode, modified: target.modified),
+                                    project: directory.url,
+                                    lastChange: lastChange,
+                                    isStale: lastChange.map { $0 <= cutoff } ?? false))
+                        }
                     }
                     continue
                 }

@@ -75,8 +75,25 @@ import Testing
         }
     }
 
-    @Test func terraformProviders() throws {
-        try expectMatch("terraform.providers", artifact: ".terraform", marker: ".terraform.lock.hcl", wrongMarker: "main.tf")
+    /// Only the provider plugins are offered. The workspace selection, the backend state
+    /// pointer and the modules inside `.terraform` are never part of the finding.
+    @Test func terraformKeepsWorkspaceBackendAndModules() throws {
+        let rule = try rule("terraform.providers")
+        let size = try minSize(rule)
+        var fixture = ArtifactFixture()
+        fixture.addProject("infra/stack/.terraform", marker: ".terraform.lock.hcl", bytes: 10, changedDaysAgo: 45)
+        fixture.sizes["infra/stack/.terraform/providers/registry/plugin"] = size
+        fixture.sizes["infra/stack/.terraform/modules/vpc/main.tf"] = size
+        fixture.sizes["infra/stack/.terraform/environment"] = 8
+        fixture.sizes["infra/stack/.terraform/terraform.tfstate"] = 64
+        let found = fixture.findings(rule, among: try artifactRules())
+        #expect(fixture.paths(found) == ["infra/stack/.terraform/providers"])
+        #expect(found.first?.bytes == size)
+
+        var noLock = ArtifactFixture()
+        noLock.addProject("infra/stack/.terraform", marker: "main.tf", bytes: 10, changedDaysAgo: 45)
+        noLock.sizes["infra/stack/.terraform/providers/registry/plugin"] = size
+        #expect(noLock.findings(rule, among: try artifactRules()).isEmpty)
     }
 
     @Test func nodeModulesInsideARustTargetAreNotMatched() throws {

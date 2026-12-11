@@ -67,6 +67,7 @@ public enum RuleIssue: Sendable, Equatable, CustomStringConvertible {
     case removalNeedsCommand
     case removalCommandNotAllowed
     case invalidFallback
+    case invalidSubpath(String)
     case commandRuleNeedsCommandRemoval
     case orphanNeedsReviewAndTrash
     case dataLossNeedsReviewTier
@@ -87,6 +88,7 @@ public enum RuleIssue: Sendable, Equatable, CustomStringConvertible {
         case .fileNameMismatch(let expected): "file must be named `\(expected)`"
         case .duplicateId(let id): "id `\(id)` is used by more than one rule"
         case .emptyField(let key): "`\(key)` must not be empty"
+        case .invalidSubpath(let value): "subpath `\(value)` must be a plain directory name"
         case .missingDetectField(let key): "detect needs `\(key)` for this kind"
         case .pathNotUnderHome(let path): "path `\(path)` must start with `~/`"
         case .pathNotNormalized(let path): "path `\(path)` must not contain `.`, `..` or `**`"
@@ -210,6 +212,10 @@ public enum RuleValidator {
         case .artifact:
             if detect.names?.isEmpty ?? true { issues.append(.missingDetectField("names")) }
             if detect.markers?.isEmpty ?? true { issues.append(.missingDetectField("markers")) }
+            for subpath in detect.subpaths ?? []
+            where subpath.isEmpty || subpath.contains("/") || subpath.hasPrefix(".") || PathPattern.isGlob(subpath) {
+                issues.append(.invalidSubpath(subpath))
+            }
         case .downloads:
             if detect.extensions?.isEmpty ?? true { issues.append(.missingDetectField("extensions")) }
         case .orphan:

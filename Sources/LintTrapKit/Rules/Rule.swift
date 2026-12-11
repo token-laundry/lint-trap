@@ -48,6 +48,9 @@ public struct Detect: Sendable, Codable, Equatable {
     public var names: [String]?
     /// `artifact`: files that must exist next to the directory, such as `package.json`.
     public var markers: [String]?
+    /// `artifact`: when set, only these directories directly inside the artifact are removed,
+    /// such as `providers` inside `.terraform`. The artifact itself and the rest of it stay.
+    public var subpaths: [String]?
     /// `artifact`: days without a change in the project before it counts as stale.
     public var staleDays: Int?
     /// `downloads`: file extensions without the dot.
@@ -68,6 +71,7 @@ public struct Detect: Sendable, Codable, Equatable {
         paths: [String]? = nil,
         names: [String]? = nil,
         markers: [String]? = nil,
+        subpaths: [String]? = nil,
         staleDays: Int? = nil,
         extensions: [String]? = nil,
         minAgeDays: Int? = nil,
@@ -79,6 +83,7 @@ public struct Detect: Sendable, Codable, Equatable {
         self.paths = paths
         self.names = names
         self.markers = markers
+        self.subpaths = subpaths
         self.staleDays = staleDays
         self.extensions = extensions
         self.minAgeDays = minAgeDays
