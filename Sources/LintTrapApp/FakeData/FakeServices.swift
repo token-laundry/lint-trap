@@ -45,15 +45,45 @@ struct FakeRuleMatcher: RuleMatching {
     }
 }
 
-/// Reports every action as done without doing anything. A dry run and a real run look the same.
-struct FakeCleaner: Cleaning {
+/// Reports actions as done without doing anything. A dry run and a real run look the same.
+/// Nothing is read, removed, moved or run, and nothing is written to the action log.
+/// To show a failure in the results, the app cache sample is always refused as in use.
+struct FakeCleaner: Cleaning, CleanUpRunning {
+    /// Pause per action, so the progress view is visible for a moment.
+    var stepDelay: Duration = .milliseconds(250)
+    static let refusedRuleID = "sample.app-cache"
+
     func execute(_ plan: CleanPlan, dryRun: Bool) -> AsyncStream<ActionResult> {
         AsyncStream { continuation in
-            for action in plan.actions {
-                continuation.yield(ActionResult(action: action, outcome: .done))
+            let task = Task {
+                _ = await run(plan, dryRun: dryRun) { continuation.yield($0) }
+                continuation.finish()
             }
-            continuation.finish()
+            continuation.onTermination = { _ in task.cancel() }
         }
+    }
+
+    func run(
+        _ plan: CleanPlan,
+        dryRun: Bool,
+        onResult: @escaping @Sendable (ActionResult) -> Void
+    ) async -> ExecutorReport {
+        var results: [ActionResult] = []
+        var freed: Int64 = 0
+        var trashed: Int64 = 0
+        for action in plan.actions {
+            try? await Task.sleep(for: stepDelay)
+            if Task.isCancelled { break }
+            let refused = action.ruleID == Self.refusedRuleID
+            let result = ActionResult(action: action, outcome: refused ? .refused(.owningAppRunning) : .done)
+            if !refused, !dryRun {
+                // Sample figures: the fake has no volume to measure.
+                if action.method == .trash { trashed += action.estimatedBytes } else { freed += action.estimatedBytes }
+            }
+            results.append(result)
+            onResult(result)
+        }
+        return ExecutorReport(results: results, dryRun: dryRun, freedNow: freed, movedToTrash: trashed)
     }
 }
 

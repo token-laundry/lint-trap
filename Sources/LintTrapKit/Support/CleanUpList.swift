@@ -1,0 +1,231 @@
+import Foundation
+
+/// The findings of one tier, as one section of the Clean up list.
+public struct CleanUpGroup: Sendable, Equatable, Identifiable {
+    public var id: Tier { tier }
+    public let tier: Tier
+    /// Largest first.
+    public let findings: [Finding]
+
+    public var bytes: Int64 { findings.reduce(0) { $0 + $1.bytes } }
+
+    public init(tier: Tier, findings: [Finding]) {
+        self.tier = tier
+        self.findings = findings
+    }
+}
+
+/// How many findings are selected and what they add up to.
+public struct CleanUpTotals: Sendable, Equatable {
+    public let count: Int
+    /// Sum of the sizes seen at scan time.
+    public let bytes: Int64
+
+    public init(count: Int, bytes: Int64) {
+        self.count = count
+        self.bytes = bytes
+    }
+}
+
+/// What the Clean up list shows and in which order.
+public enum CleanUpList {
+    /// The tiers that can be cleaned, in list order. Manual findings are never offered.
+    public static let tiers: [Tier] = [.safe, .review]
+
+    /// Safe first, then Review, each largest first. Empty tiers are left out.
+    /// A `filter` keeps only that tier, and a filter for the manual tier shows nothing.
+    public static func groups(_ findings: [Finding], filter: Tier? = nil) -> [CleanUpGroup] {
+        tiers.compactMap { tier in
+            if let filter, filter != tier { return nil }
+            let matching = findings
+                .filter { $0.rule.tier == tier }
+                .sorted { ($0.bytes, $1.id) > ($1.bytes, $0.id) }
+            return matching.isEmpty ? nil : CleanUpGroup(tier: tier, findings: matching)
+        }
+    }
+
+    /// Every finding the list shows under `filter`, in list order.
+    public static func visible(_ findings: [Finding], filter: Tier? = nil) -> [Finding] {
+        groups(findings, filter: filter).flatMap(\.findings)
+    }
+}
+
+/// Which findings are ticked in the Clean up list.
+///
+/// A finding starts ticked only when `Finding.preselected` says so. After that only the user
+/// changes it: a new scan keeps the choice for findings that are still there.
+public struct CleanUpSelection: Sendable, Equatable {
+    public private(set) var selected: Set<String> = []
+    /// Ids that were already offered, so a later scan does not tick them again.
+    private var known: Set<String> = []
+
+    public init() {}
+
+    /// A selection for `findings` with their defaults applied.
+    public init(findings: [Finding]) {
+        reconcile(with: findings)
+    }
+
+    /// Takes in a new set of findings: new ones get their default, vanished ones are dropped.
+    public mutating func reconcile(with findings: [Finding]) {
+        let offered = findings.filter { CleanUpList.tiers.contains($0.rule.tier) }
+        let ids = Set(offered.map(\.id))
+        selected.formIntersection(ids)
+        for finding in offered where !known.contains(finding.id) && finding.preselected {
+            selected.insert(finding.id)
+        }
+        known = ids
+    }
+
+    public func contains(_ id: String) -> Bool {
+        selected.contains(id)
+    }
+
+    /// Ticks or unticks one finding. An id that was never offered is not accepted.
+    public mutating func set(_ id: String, selected isSelected: Bool) {
+        if isSelected {
+            guard known.contains(id) else { return }
+            selected.insert(id)
+        } else {
+            selected.remove(id)
+        }
+    }
+
+    public mutating func setAll(_ findings: [Finding], selected isSelected: Bool) {
+        for finding in findings {
+            set(finding.id, selected: isSelected)
+        }
+    }
+
+    /// The ticked findings among `findings`, in the order given.
+    public func selected(in findings: [Finding]) -> [Finding] {
+        findings.filter { selected.contains($0.id) }
+    }
+
+    public func totals(in findings: [Finding]) -> CleanUpTotals {
+        let chosen = selected(in: findings)
+        return CleanUpTotals(count: chosen.count, bytes: chosen.reduce(0) { $0 + $1.bytes })
+    }
+
+    /// Whether every one of `findings` is ticked. False for an empty list.
+    public func containsAll(_ findings: [Finding]) -> Bool {
+        !findings.isEmpty && findings.allSatisfy { selected.contains($0.id) }
+    }
+}
+
+/// Wording shared by the Clean up list, the confirmation sheet and the results.
+public enum CleanUpText {
+    /// The label of the checkbox that unlocks a plan with a data loss action.
+    public static let dataLossAcknowledgement = "I understand this cannot be undone"
+    /// The warning label on a list row whose rule loses data.
+    public static let dataLossLabel = "Cannot be undone"
+
+    /// The name a finding goes by: the rule name, plus the variant when the rule yields several
+    /// findings, such as `Node modules (fresh)`.
+    public static func title(_ finding: Finding) -> String {
+        finding.variant.map { "\(finding.rule.name) (\($0))" } ?? finding.rule.name
+    }
+
+    /// `Used today`, `Used yesterday`, `Used 12 days ago`, `Used 3 months ago`, `Used 2 years ago`.
+    /// Nil when the date is unknown.
+    public static func lastUsed(_ date: Date?, now: Date = Date()) -> String? {
+        guard let date else { return nil }
+        let days = Int(max(0, now.timeIntervalSince(date)) / 86_400)
+        switch days {
+        case 0: return "Used today"
+        case 1: return "Used yesterday"
+        case 2..<60: return "Used \(days) days ago"
+        case 60..<730: return "Used \(days / 30) months ago"
+        default: return "Used \(days / 365) years ago"
+        }
+    }
+
+    public static func methodTitle(_ method: RemovalMethod) -> String {
+        switch method {
+        case .delete: "Delete"
+        case .trash: "Trash"
+        case .command: "Command"
+        }
+    }
+
+    /// What the method does, as a sentence for the expanded row.
+    public static func methodDescription(_ method: RemovalMethod) -> String {
+        switch method {
+        case .delete: "Deleted permanently."
+        case .trash: "Moved to the Trash. The space is freed when you empty the Trash."
+        case .command: "Removed by the tool's own cleanup command."
+        }
+    }
+
+    /// The path with the home folder written as `~`.
+    public static func displayPath(_ url: URL, home: URL) -> String {
+        let path = url.path(percentEncoded: false).trimmingTrailingSlash
+        let homePath = home.path(percentEncoded: false).trimmingTrailingSlash
+        if path == homePath { return "~" }
+        if !homePath.isEmpty, path.hasPrefix(homePath + "/") {
+            return "~" + path.dropFirst(homePath.count)
+        }
+        return path
+    }
+
+    /// The exact path or command line of a target.
+    public static func target(_ target: CleanTarget, home: URL) -> String {
+        switch target {
+        case .path(let url, _): displayPath(url, home: home)
+        case .command(let arguments): arguments.joined(separator: " ")
+        }
+    }
+
+    /// `Selected 15.7 GB (2 items)`, or `Nothing selected`.
+    public static func selectionSummary(_ totals: CleanUpTotals) -> String {
+        guard totals.count > 0 else { return "Nothing selected" }
+        return "Selected \(ByteFormat.string(totals.bytes)) (\(count(totals.count, "item")))"
+    }
+
+    /// `Review 2 actions`.
+    public static func reviewButtonTitle(actionCount: Int) -> String {
+        actionCount > 0 ? "Review \(count(actionCount, "action"))" : "Review actions"
+    }
+
+    /// `1 item`, `2 items`.
+    public static func count(_ number: Int, _ noun: String) -> String {
+        "\(number) \(noun)\(number == 1 ? "" : "s")"
+    }
+
+    /// How one action ended, in plain words. Nil is an action that was never started.
+    public static func outcome(_ outcome: ActionOutcome?, method: RemovalMethod) -> String {
+        switch outcome {
+        case nil:
+            "Not run. The cleanup was stopped first."
+        case .done:
+            switch method {
+            case .delete: "Deleted."
+            case .trash: "Moved to the Trash."
+            case .command: "Command finished."
+            }
+        case .refused(let reason):
+            "Skipped: \(refusal(reason))"
+        case .failed(let message):
+            "Failed: \(message)."
+        }
+    }
+
+    public static func refusal(_ reason: RefusalReason) -> String {
+        switch reason {
+        case .outsideHome: "the item is outside the home folder."
+        case .outsideRuleRoot: "the item is not in a location this rule covers."
+        case .denylisted: "the location is protected or on the ignore list."
+        case .symlinkEscape: "a symbolic link leads somewhere else."
+        case .containsGitTrackedFiles: "it contains files tracked by git."
+        case .identityChanged: "the item changed since the scan. Scan again."
+        case .owningAppRunning: "the app that owns this data is running. Quit it and try again."
+        case .catalogUnavailable: "the rule catalog or the ignore list could not be loaded."
+        }
+    }
+}
+
+extension String {
+    fileprivate var trimmingTrailingSlash: String {
+        count > 1 && hasSuffix("/") ? String(dropLast()) : self
+    }
+}
