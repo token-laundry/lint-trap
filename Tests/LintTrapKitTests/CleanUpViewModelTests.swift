@@ -111,6 +111,26 @@ import Testing
         #expect(try await Plain().evaluate(tree).unavailable.isEmpty, "a matcher that reports none still works")
     }
 
+    @Test func sheetGroupsActionsByWhatHappensWithDataLossFirst() {
+        let trash = F.finding("models", tier: .review, items: 2, remove: Removal(kind: .trash))
+        let model = model([F.finding("cache"), F.volumes, trash])
+        model.setSelected(F.volumes, true)
+        model.setSelected(trash, true)
+        model.review()
+        let sheet = try! #require(model.confirmation)
+        #expect(sheet.groups.map(\.title) == ["Loses data for good", "Deleted for good", "Moved to the Trash"])
+        #expect(sheet.groups.map(\.rows.count) == [1, 1, 2])
+        #expect(sheet.groups.flatMap(\.rows).count == sheet.rows.count, "every action is in exactly one group")
+        #expect(sheet.groups.map(\.estimatedBytes).reduce(0, +) == sheet.estimatedBytes)
+    }
+
+    @Test func destructiveButtonSaysWhatItDoes() {
+        #expect(CleanUpText.runButtonTitle(methods: [.trash], actionCount: 1) == "Move 1 item to the Trash")
+        #expect(CleanUpText.runButtonTitle(methods: [.delete], actionCount: 3) == "Delete 3 items")
+        #expect(CleanUpText.runButtonTitle(methods: [.command], actionCount: 2) == "Run 2 commands")
+        #expect(CleanUpText.runButtonTitle(methods: [.delete, .trash], actionCount: 5) == "Clean up with 5 actions")
+    }
+
     @Test func xcodeOwnsItsDeveloperData() {
         let tokens = AppOwnership.ownerTokens(["Library", "Developer", "Xcode", "DerivedData"])
         #expect(AppOwnership.owns(RunningApp(bundleID: "com.apple.dt.Xcode", name: "Xcode"), tokens: tokens))
