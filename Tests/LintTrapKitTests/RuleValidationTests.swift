@@ -147,6 +147,6 @@ import Testing
         rule.detect = Detect(kind: .downloads)
         #expect(RuleValidator.issues(for: rule).contains(.missingDetectField("extensions")))
         rule.detect = Detect(kind: .orphan)
-        #expect(RuleValidator.issues(for: rule).isEmpty)
+        #expect(RuleValidator.issues(for: rule) == [.orphanNeedsReviewAndTrash])
     }
 }
