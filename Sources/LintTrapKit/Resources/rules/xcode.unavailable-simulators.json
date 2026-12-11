@@ -1,0 +1,16 @@
+{
+  "id": "xcode.unavailable-simulators",
+  "name": "Unavailable simulators",
+  "category": "apple-dev",
+  "tier": "review",
+  "detect": {
+    "kind": "command",
+    "command": ["xcrun", "simctl", "list", "devices", "unavailable", "--json"],
+    "pathField": "dataPath"
+  },
+  "remove": { "kind": "command", "command": ["xcrun", "simctl", "delete", "unavailable"] },
+  "why": "Simulators whose iOS, watchOS, tvOS or visionOS version is no longer installed in Xcode, so they cannot start. Xcode's own tool decides which ones those are and removes them.",
+  "restore": "Not automatic. A new simulator can be created in Xcode at any time, but it starts empty.",
+  "dataLoss": "Apps and files inside the removed simulators are deleted for good.",
+  "minSize": "100MB"
+}

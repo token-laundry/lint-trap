@@ -38,6 +38,7 @@ import Testing
     static let devRuleIds = [
         "npm.cache", "pnpm.store", "pip.cache", "uv.cache", "cargo.registry-cache", "golangci-lint.cache",
         "swiftpm.cache", "go.module-cache", "xcode.derived-data", "xcode.archives",
+        "xcode.device-support", "xcode.unavailable-simulators",
     ]
 
     @Test func devRulesLoadWithoutIssues() throws {
@@ -50,8 +51,8 @@ import Testing
     }
 
     @Test func tiersAndCategories() throws {
-        let review: Set = ["xcode.archives"]
-        let appleDev: Set = ["xcode.derived-data", "xcode.archives"]
+        let review: Set = ["xcode.archives", "xcode.device-support", "xcode.unavailable-simulators"]
+        let appleDev: Set = ["xcode.derived-data", "xcode.archives", "xcode.device-support", "xcode.unavailable-simulators"]
         for id in Self.devRuleIds {
             let rule = try rule(id)
             #expect(rule.tier == (review.contains(id) ? .review : .safe), "\(id)")
@@ -201,6 +202,71 @@ import Testing
     @Test func xcodeDerivedDataDoesNotMatchOtherXcodeFolders() async throws {
         let size = try minSize(try rule("xcode.derived-data")) * 4
         #expect(try await noMatch("xcode.derived-data", sizes: ["Library/Developer/Xcode/UserData": size, "Library/Developer/CoreSimulator/Devices": size]))
+    }
+
+    // MARK: xcode.device-support
+
+    @Test func deviceSupportMatchesEachSystemVersionAndGoesToTheTrash() async throws {
+        let rule = try rule("xcode.device-support")
+        let size = try minSize(rule)
+        let sizes = [
+            "Library/Developer/Xcode/iOS DeviceSupport/iPhone14,2 17.0 (21A329)": size,
+            "Library/Developer/Xcode/watchOS DeviceSupport/Watch6,1 10.0 (21R355)": size,
+        ]
+        let (finding, paths) = try await matchedPaths("xcode.device-support", sizes: sizes)
+        #expect(paths == sizes.keys.sorted())
+        #expect(!finding.preselected)
+        #expect(rule.remove.kind == .trash)
+        #expect(rule.dataLoss == nil)
+    }
+
+    @Test func deviceSupportDoesNotMatchOtherXcodeFolders() async throws {
+        let size = try minSize(try rule("xcode.device-support")) * 4
+        #expect(try await noMatch("xcode.device-support", sizes: ["Library/Developer/Xcode/DerivedData/App": size, "Library/Developer/Xcode/UserData/a": size, "Library/Developer/CoreSimulator/Devices/A/data": size]))
+    }
+
+    // MARK: xcode.unavailable-simulators
+
+    private func simulators(_ stdout: String, sizes: [String: Int64], exitCode: Int32 = 0) async throws -> RuleEvaluation {
+        let rule = try rule("xcode.unavailable-simulators")
+        let runner = FakeRunner(exitCode: exitCode, stdout: stdout)
+        let engine = RuleEngine(catalog: try RuleCatalog(rules: [rule]), home: home, sizer: EmptySizer(), runner: runner)
+        return await engine.evaluate(TreeBuilder.tree(home: home, sizes: sizes))
+    }
+
+    @Test func unavailableSimulatorsAreSizedByTheDevicesTheToolLists() async throws {
+        let rule = try rule("xcode.unavailable-simulators")
+        let size = try minSize(rule)
+        let devices = "Library/Developer/CoreSimulator/Devices"
+        let listed = """
+            {"devices": {"com.apple.CoreSimulator.SimRuntime.iOS-15-0": [
+              {"udid": "A", "isAvailable": false, "dataPath": "/Users/example/\(devices)/A/data", "logPath": "/Users/example/Library/Logs/CoreSimulator/A"},
+              {"udid": "B", "isAvailable": false, "dataPath": "/Users/example/\(devices)/B/data"},
+              {"udid": "X", "isAvailable": false, "dataPath": "/Volumes/Other/X/data"}
+            ]}}
+            """
+        // C is an available simulator the tool did not list. It must not be counted.
+        let sizes = ["\(devices)/A/data": size, "\(devices)/B/data": size, "\(devices)/C/data": size * 8]
+        let finding = try #require(try await simulators(listed, sizes: sizes).findings.first)
+        #expect(finding.bytes == size * 2)
+        #expect(finding.items.isEmpty, "the tool removes them, no path is planned")
+        #expect(!finding.preselected)
+        #expect(finding.dataLoss != nil)
+        #expect(rule.remove.kind == .command)
+        #expect(rule.remove.command == ["xcrun", "simctl", "delete", "unavailable"])
+    }
+
+    @Test func unavailableSimulatorsFindNothingWhenTheListIsEmptyAndSayWhenTheToolFails() async throws {
+        let empty = try await simulators(#"{"devices": {}}"#, sizes: ["Library/Developer/CoreSimulator/Devices/C/data": 1 << 40])
+        #expect(empty.findings.isEmpty)
+        #expect(empty.unavailable.isEmpty)
+
+        let failed = try await simulators("", sizes: [:], exitCode: 72)
+        #expect(failed.findings.isEmpty)
+        #expect(failed.unavailable.map(\.reason) == [.commandFailed(exitCode: 72)])
+
+        let garbage = try await simulators("not json", sizes: [:])
+        #expect(garbage.unavailable.map(\.reason) == [.unparsableOutput])
     }
 
     // MARK: xcode.archives

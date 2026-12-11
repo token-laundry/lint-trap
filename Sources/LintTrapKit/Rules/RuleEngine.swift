@@ -88,7 +88,7 @@ public struct RuleEngine: RuleMatching {
             case .paths:
                 if let finding = await pathsFinding(rule, tree: tree) { findings.append(finding) }
             case .command:
-                switch await commandFinding(rule) {
+                switch await commandFinding(rule, tree: tree) {
                 case .found(let finding): findings.append(finding)
                 case .nothing: break
                 case .unavailable(let reason): unavailable.append(UnavailableRule(rule: rule, reason: reason))
@@ -166,7 +166,7 @@ public struct RuleEngine: RuleMatching {
         case unavailable(UnavailableReason)
     }
 
-    func commandFinding(_ rule: Rule) async -> CommandOutcome {
+    func commandFinding(_ rule: Rule, tree: SizeTree) async -> CommandOutcome {
         guard let command = rule.detect.command, let tool = command.first else {
             return .unavailable(.launchFailed("no command"))
         }
@@ -184,8 +184,27 @@ public struct RuleEngine: RuleMatching {
             return .unavailable(.launchFailed(String(describing: error)))
         }
         guard output.exitCode == 0 else { return .unavailable(.commandFailed(exitCode: output.exitCode)) }
-        guard let bytes = CommandSizeParser.size(in: output.stdout, field: rule.detect.sizeField, filter: rule.detect.filter)
-        else { return .unavailable(.unparsableOutput) }
+        let bytes: Int64
+        if let pathField = rule.detect.pathField {
+            guard let paths = CommandSizeParser.paths(in: output.stdout, field: pathField) else {
+                return .unavailable(.unparsableOutput)
+            }
+            // The tool removes these, not Lint Trap, so they are only measured. Anything
+            // outside home or on the ignore list is left out of the size.
+            var listed: [Item] = []
+            for path in Set(paths) where path.hasPrefix("/") {
+                let url = URL(fileURLWithPath: path).standardizedFileURL
+                guard url.isSameOrInside(home), url.comparablePath != home.comparablePath, !ignore.ignores(url, home: home) else {
+                    continue
+                }
+                if let item = await item(at: url, tree: tree) { listed.append(item) }
+            }
+            bytes = Self.outermost(listed).reduce(0) { $0 + $1.bytes }
+        } else {
+            guard let parsed = CommandSizeParser.size(in: output.stdout, field: rule.detect.sizeField, filter: rule.detect.filter)
+            else { return .unavailable(.unparsableOutput) }
+            bytes = parsed
+        }
         guard let finding = makeFinding(rule, items: [], bytes: bytes) else { return .nothing }
         return .found(finding)
     }

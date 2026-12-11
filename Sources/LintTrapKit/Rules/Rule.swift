@@ -65,6 +65,11 @@ public struct Detect: Sendable, Codable, Equatable {
     /// `command`: for JSON output, only objects whose fields equal these values are counted,
     /// such as `{"Type": "Build Cache"}`.
     public var filter: [String: String]?
+    /// `command`: for JSON output, the key whose values are the paths the tool would remove, at
+    /// any depth, such as `dataPath`. The size is then what those paths hold on disk, for tools
+    /// that list what they would remove without saying how large it is. Paths outside the home
+    /// folder are not counted.
+    public var pathField: String?
 
     public init(
         kind: DetectKind,
@@ -77,8 +82,10 @@ public struct Detect: Sendable, Codable, Equatable {
         minAgeDays: Int? = nil,
         command: [String]? = nil,
         sizeField: String? = nil,
-        filter: [String: String]? = nil
+        filter: [String: String]? = nil,
+        pathField: String? = nil
     ) {
+        self.pathField = pathField
         self.kind = kind
         self.paths = paths
         self.names = names

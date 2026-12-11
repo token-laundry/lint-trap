@@ -209,6 +209,7 @@ public enum RuleValidator {
         case .command:
             issues += commandIssues(detect.command, key: "detect.command")
             if let field = detect.sizeField, field.isEmpty { issues.append(.emptyField("detect.sizeField")) }
+            if let field = detect.pathField, field.isEmpty { issues.append(.emptyField("detect.pathField")) }
         case .artifact:
             if detect.names?.isEmpty ?? true { issues.append(.missingDetectField("names")) }
             if detect.markers?.isEmpty ?? true { issues.append(.missingDetectField("markers")) }
