@@ -197,6 +197,9 @@ struct CleanUpSheet: View {
             }
             Divider()
             HStack {
+                if outcome.rows.contains(where: { $0.text.contains(TrashFailure.permissionDenied) }) {
+                    Button("Open Full Disk Access Settings") { NSWorkspace.shared.open(FullDiskAccessSettings.url) }
+                }
                 Spacer(minLength: 0)
                 Button("Done") { cleanUp.dismissResults() }
                     .keyboardShortcut(.defaultAction)

@@ -7,12 +7,21 @@ public struct CleanUpBlockers: Sendable {
     public let home: URL
     public let planBuilder: ExecutorPlanBuilder
     public let runningApps: RunningAppsProvider
+    public let fullDiskAccess: @Sendable () -> FullDiskAccessStatus
+
+    /// Folders under `~/Library` that macOS keeps from apps without Full Disk Access.
+    static let protectedAppData = ["containers", "group containers"]
+
+    public static let needsFullDiskAccess =
+        "macOS protects the data of other apps. Turn on Full Disk Access for Lint Trap to clean this."
 
     public init(
         home: URL,
         planBuilder: ExecutorPlanBuilder = ExecutorPlanBuilder(),
-        runningApps: @escaping RunningAppsProvider = SystemRunningApps.provider
+        runningApps: @escaping RunningAppsProvider = SystemRunningApps.provider,
+        fullDiskAccess: @escaping @Sendable () -> FullDiskAccessStatus = { FullDiskAccessCheck().status() }
     ) {
+        self.fullDiskAccess = fullDiskAccess
         self.home = home
         self.planBuilder = planBuilder
         self.runningApps = runningApps
@@ -29,6 +38,11 @@ public struct CleanUpBlockers: Sendable {
         if cannotBePlanned(finding) {
             return "The tool that cleans this was not found on this Mac."
         }
+        let allProtected = !finding.items.isEmpty && finding.items.allSatisfy { item in
+            let parts = relative(item.url).map { $0.lowercased() }
+            return parts.count >= 3 && parts[0] == "library" && Self.protectedAppData.contains(parts[1])
+        }
+        if allProtected, fullDiskAccess() == .notGranted { return Self.needsFullDiskAccess }
         guard !finding.items.isEmpty, let apps = try? runningApps() else { return nil }
         var owner: RunningApp?
         for item in finding.items {
