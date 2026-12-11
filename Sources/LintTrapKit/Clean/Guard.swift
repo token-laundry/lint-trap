@@ -297,7 +297,9 @@ public struct Guard: Sendable {
         guard let first = parts.first, !parts.contains("."), !parts.contains(".."),
             !first.contains(where: { "*?[".contains($0) }), relative.count >= parts.count
         else { return false }
-        let flags = caseSensitive ? 0 : FNM_CASEFOLD
+        // FNM_PERIOD as in the matcher: `*` does not reach a dotfile, so the last check is
+        // never looser than the search that produced the finding.
+        let flags = FNM_PERIOD | (caseSensitive ? 0 : FNM_CASEFOLD)
         return zip(parts, relative).allSatisfy { part, name in
             fnmatch(part.precomposedStringWithCanonicalMapping, name.precomposedStringWithCanonicalMapping, flags) == 0
         }

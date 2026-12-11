@@ -213,8 +213,19 @@ public struct Executor: Cleaning {
                     step.detail = error.message
                 }
             case .trash:
+                // The guard looked a moment ago. Look once more, so a swap in between is refused,
+                // and hand over a URL that names the entry itself: for a symlink to a directory
+                // a directory URL could be read as its destination.
+                var current = stat()
+                guard lstat(resolvedPath, &current) == 0, UInt64(current.st_ino) == inode else {
+                    step.outcome = .refused(.identityChanged)
+                    step.detail = ExecutorRemovalError.identityChanged.message
+                    return step
+                }
+                let isDirectory = (current.st_mode & S_IFMT) == S_IFDIR
+                let entryURL = URL(fileURLWithPath: resolvedPath, isDirectory: isDirectory)
                 do {
-                    let location = try trash.moveToTrash(resolvedURL)
+                    let location = try trash.moveToTrash(entryURL)
                     step.trashURL = location
                     var info = stat()
                     if lstat(location.path, &info) == 0 {
