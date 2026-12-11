@@ -56,7 +56,9 @@ extension HealthState {
         }
     }
 
-    var color: Color {
+    var color: Color { tone.color }
+
+    var tone: BadgeTone {
         switch self {
         case .healthy: .green
         case .tight: .orange
@@ -85,15 +87,16 @@ let usedOtherColor = Color.secondary.opacity(0.55)
 /// Small capsule with the disk state, next to the volume name.
 struct HealthStateBadge: View {
     let title: String
-    let color: Color
+    let tone: BadgeTone
 
     var body: some View {
         Text(title)
-            .font(.callout.weight(.medium))
-            .foregroundStyle(color)
+            .font(.callout.weight(.semibold))
+            .foregroundStyle(tone.text)
             .padding(.horizontal, 8)
             .padding(.vertical, 2)
-            .background(color.opacity(0.15), in: Capsule())
+            .background(tone.fill, in: Capsule())
+            .fixedSize()
             .accessibilityLabel("Disk state: \(title)")
     }
 }
@@ -241,14 +244,93 @@ struct ReclaimCard: View {
     }
 }
 
+/// Stands in for the two cards while there are no totals: says why and offers the scan.
+struct ReclaimPrompt: View {
+    @Environment(AppModel.self) private var model
+    let status: ReclaimStatus
+
+    var body: some View {
+        GroupBox {
+            HStack(alignment: .center, spacing: 14) {
+                if status == .scanning {
+                    ProgressView()
+                        .controlSize(.small)
+                        .frame(width: 28)
+                        .accessibilityHidden(true)
+                } else {
+                    Image(systemName: symbol)
+                        .font(.title2)
+                        .foregroundStyle(.secondary)
+                        .frame(width: 28)
+                        .accessibilityHidden(true)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.title3.weight(.semibold))
+                    Text(detail)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 12)
+                if status == .scanning {
+                    Button("Stop") { model.cancelScan() }
+                        .help("Stop the scan")
+                } else if model.canScan {
+                    Button(retry ? "Scan again" : "Scan now", systemImage: "arrow.clockwise") { model.startScan() }
+                        .buttonStyle(.borderedProminent)
+                        .fixedSize()
+                        .help("Scan the home folder. It only reads.")
+                }
+            }
+            .padding(8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .accessibilityElement(children: .contain)
+    }
+
+    private var retry: Bool {
+        if case .scanFailed = status { return true }
+        return false
+    }
+
+    private var symbol: String {
+        switch status {
+        case .scanFailed: "exclamationmark.triangle"
+        case .noScanner, .noRules: "clock"
+        default: "magnifyingglass"
+        }
+    }
+
+    private var title: String {
+        switch status {
+        case .known: ""
+        case .notScanned: "Scan to see what can go"
+        case .scanning: "Scanning"
+        case .scanFailed: "The scan failed"
+        case .noScanner, .noRules: "Not available yet"
+        }
+    }
+
+    private var detail: String {
+        switch status {
+        case .known: ""
+        case .notScanned: "A scan measures the home folder and lists what is safe to clean and what needs a look. It only reads."
+        case .scanning: "Totals appear here when the scan is done."
+        case .scanFailed(let message): message
+        case .noScanner: "Scanning is not available in this build yet."
+        case .noRules: "Cleanup rules are not available in this build yet."
+        }
+    }
+}
+
 /// "Grew most this week": rule categories and folders with their growth.
 struct GrowersSection: View {
     let growers: [Grower]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Grew most this week")
-                .font(.headline)
+        VStack(alignment: .leading, spacing: Layout.titleSpacing) {
+            SectionTitle("Grew most this week")
             if growers.isEmpty {
                 Text("Nothing to show yet. Growth needs scans on at least two different days.")
                     .foregroundStyle(.secondary)
@@ -261,8 +343,9 @@ struct GrowersSection: View {
                                 .lineLimit(1)
                             ByteText(bytes: grower.grownBytes, signed: true)
                                 .gridColumnAlignment(.trailing)
+                            // Takes the rest of the row, so the bars use the width the section has.
                             SizeBar(value: grower.grownBytes, total: largest, tint: .accentColor, height: 6)
-                                .frame(width: 120)
+                                .frame(minWidth: 80, maxWidth: .infinity)
                                 .accessibilityHidden(true)
                         }
                         .accessibilityElement(children: .ignore)
@@ -280,9 +363,8 @@ struct CategorySection: View {
     let unavailableReason: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Where it goes")
-                .font(.headline)
+        VStack(alignment: .leading, spacing: Layout.titleSpacing) {
+            SectionTitle("Where it goes")
             if let shares, !shares.isEmpty {
                 let total = shares.reduce(Int64(0)) { $0 + $1.bytes }
                 SegmentedBar(

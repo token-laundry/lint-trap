@@ -6,6 +6,8 @@ import SwiftUI
 /// Space shows Quick Look.
 struct ExploreOutline: View {
     @Bindable var navigator: ExploreNavigator
+    /// A narrow outline drops the bars, so names keep their room.
+    var isCompact = false
     let onPrimaryAction: (SizeNode) -> Void
     let onQuickLook: () -> Void
 
@@ -16,6 +18,7 @@ struct ExploreOutline: View {
                 ExploreOutlineRow(
                     row: row,
                     total: total,
+                    isCompact: isCompact,
                     isExpanded: navigator.isExpanded(row.id),
                     canExpand: navigator.canOpen(row.node),
                     tier: navigator.finding(for: row.node)?.rule.tier,
@@ -55,6 +58,7 @@ struct ExploreOutline: View {
 private struct ExploreOutlineRow: View {
     let row: ExploreRow
     let total: Int64
+    let isCompact: Bool
     let isExpanded: Bool
     let canExpand: Bool
     let tier: Tier?
@@ -94,16 +98,22 @@ private struct ExploreOutlineRow: View {
             Text(row.node.url.lastPathComponent)
                 .lineLimit(1)
                 .truncationMode(.middle)
-            Spacer(minLength: 8)
+                .layoutPriority(1)
+                .help(row.node.url.lastPathComponent)
+            Spacer(minLength: 6)
             if let tier, tier != .manual {
                 TierBadge(tier: tier)
             }
-            SizeBar(value: row.node.bytes, total: total, tint: swatch, height: 5)
-                .frame(width: 48)
-                .accessibilityHidden(true)
+            if !isCompact {
+                SizeBar(value: row.node.bytes, total: total, tint: swatch, height: 5)
+                    .frame(width: 48)
+                    .accessibilityHidden(true)
+            }
             ByteText(bytes: row.node.bytes)
                 .foregroundStyle(.secondary)
-                .frame(minWidth: 64, alignment: .trailing)
+                .lineLimit(1)
+                .fixedSize()
+                .frame(minWidth: isCompact ? 0 : 64, alignment: .trailing)
         }
         .accessibilityElement(children: .combine)
         .accessibilityActions {

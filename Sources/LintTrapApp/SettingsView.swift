@@ -12,31 +12,27 @@ struct SettingsView: View {
         @Bindable var model = model
         Form {
             Section {
-                Toggle("Show notifications", isOn: $model.settings.notificationsEnabled)
-                Text("Only when the disk gets tight or critical, or when something grows fast.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            Section {
-                Toggle("Check for new versions", isOn: $model.settings.versionCheckEnabled)
-                Text("Asks GitHub Releases for the latest version. The only network request Lint Trap makes.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            Section {
-                Toggle("Open at login", isOn: $model.settings.launchAtLogin)
-                Text(menuBar.loginItemCaption)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            Section {
-                Button("Show onboarding again") {
-                    openWindow(id: "main")
-                    onboarding.present()
+                // The description is part of the toggle's label, so no divider splits them.
+                Toggle(isOn: $model.settings.notificationsEnabled) {
+                    Text("Show notifications")
+                    Text("Only when the disk gets tight or critical, or when something grows fast.")
                 }
-                Text("What Lint Trap does, Full Disk Access, and the first scan.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                Toggle(isOn: $model.settings.launchAtLogin) {
+                    Text("Open at login")
+                    Text(menuBar.loginItemCaption)
+                }
+            }
+            Section {
+                LabeledContent {
+                    Button("Show Again") {
+                        openWindow(id: "main")
+                        onboarding.present()
+                    }
+                    .accessibilityLabel("Show onboarding again")
+                } label: {
+                    Text("Onboarding")
+                    Text("What Lint Trap does, Full Disk Access, and the first scan.")
+                }
             }
             if let error = model.settingsError {
                 Section {

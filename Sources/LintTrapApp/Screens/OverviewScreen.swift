@@ -12,26 +12,24 @@ struct OverviewScreen: View {
 
     /// Content width from which the sections sit in two columns instead of one.
     static let twoColumnWidth: CGFloat = 980
-    /// Widest the content grows. Beyond this the bars and text lines get too long to read.
-    static let maxContentWidth: CGFloat = 1440
 
     var body: some View {
         GeometryReader { proxy in
             ScrollView {
                 Group {
                     if proxy.size.width >= Self.twoColumnWidth {
-                        VStack(alignment: .leading, spacing: 28) {
+                        VStack(alignment: .leading, spacing: Layout.sectionSpacing) {
                             banner
                             healthSection
                             HStack(alignment: .top, spacing: 40) {
-                                VStack(alignment: .leading, spacing: 28) {
+                                VStack(alignment: .leading, spacing: Layout.sectionSpacing) {
                                     reclaimSection
                                     detailsSection
                                     Divider()
                                     ScanStatusSection()
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                                VStack(alignment: .leading, spacing: 28) {
+                                VStack(alignment: .leading, spacing: Layout.sectionSpacing) {
                                     growersSection
                                     categorySection
                                 }
@@ -39,7 +37,7 @@ struct OverviewScreen: View {
                             }
                         }
                     } else {
-                        VStack(alignment: .leading, spacing: 28) {
+                        VStack(alignment: .leading, spacing: Layout.sectionSpacing) {
                             banner
                             healthSection
                             reclaimSection
@@ -51,9 +49,8 @@ struct OverviewScreen: View {
                         }
                     }
                 }
-                .padding(24)
-                .frame(maxWidth: Self.maxContentWidth, alignment: .leading)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentColumn()
+                .padding(Layout.contentPadding)
             }
         }
         .task { volumeName = Self.readVolumeName(fake: model.isFakeData) }
@@ -92,9 +89,9 @@ struct OverviewScreen: View {
                     .lineLimit(1)
                 if let report = model.health {
                     if report.smart == .failing {
-                        HealthStateBadge(title: "Back up now", color: .red)
+                        HealthStateBadge(title: "Back up now", tone: .red)
                     } else {
-                        HealthStateBadge(title: report.state.title, color: report.state.color)
+                        HealthStateBadge(title: report.state.title, tone: report.state.tone)
                     }
                 }
             }
@@ -138,14 +135,18 @@ struct OverviewScreen: View {
     }
 
     private var reclaimSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("You can get back")
-                .font(.headline)
-            HStack(alignment: .top, spacing: 16) {
-                card(.safe, buttonTitle: "Review and clean")
-                card(.review, buttonTitle: "Take a look")
+        VStack(alignment: .leading, spacing: Layout.titleSpacing) {
+            SectionTitle("You can get back")
+            if reclaim.totals != nil {
+                HStack(alignment: .top, spacing: 16) {
+                    card(.safe, buttonTitle: "Review and clean")
+                    card(.review, buttonTitle: "Take a look")
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            } else {
+                // Before the first scan there are no totals. One prompt, not two empty cards.
+                ReclaimPrompt(status: reclaim)
             }
-            .fixedSize(horizontal: false, vertical: true)
         }
     }
 

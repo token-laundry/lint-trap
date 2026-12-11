@@ -26,13 +26,39 @@ struct HistoryFreeChart: View {
                     .accessibilityElement()
                     .accessibilityLabel("Free space over time")
                     .accessibilityValue(HistoryCharts.freeDescription(points, tightThreshold: tightThreshold))
-                Text(caption)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                HStack(alignment: .firstTextBaseline, spacing: 16) {
+                    Text(caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    if let tightThreshold {
+                        // Below the chart, so the label never sits on the line it describes.
+                        HStack(spacing: 6) {
+                            Line()
+                                .stroke(HealthState.tight.color, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+                                .frame(width: 22, height: 1.5)
+                            Text("Tight below \(ByteFormat.string(tightThreshold))")
+                                .foregroundStyle(HealthState.tight.tone.text)
+                                .monospacedDigit()
+                                .fixedSize()
+                        }
+                        .accessibilityHidden(true)
+                    }
+                }
+                .font(.callout)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// A horizontal stroke, for the legend of the dashed Tight line.
+    private struct Line: Shape {
+        func path(in rect: CGRect) -> Path {
+            var path = Path()
+            path.move(to: CGPoint(x: rect.minX, y: rect.midY))
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
+            return path
+        }
     }
 
     private var caption: String {
@@ -63,11 +89,6 @@ struct HistoryFreeChart: View {
                 RuleMark(y: .value("Tight", Double(tightThreshold)))
                     .foregroundStyle(HealthState.tight.color)
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [5, 4]))
-                    .annotation(position: .top, alignment: .leading, spacing: 2) {
-                        Text("Tight below \(ByteFormat.string(tightThreshold))")
-                            .font(.caption)
-                            .foregroundStyle(HealthState.tight.color)
-                    }
             }
         }
         .chartYScale(domain: 0...yLimit)
@@ -81,7 +102,7 @@ struct HistoryFreeChart: View {
         }
     }
 
-    /// Top of the y axis: room above the highest value and the Tight line for its label.
+    /// Top of the y axis: some room above the highest value and the Tight line.
     private var yLimit: Double {
         let highest = max(points.map(\.free).max() ?? 0, tightThreshold ?? 0)
         return max(Double(highest) * 1.2, 1)
@@ -156,7 +177,8 @@ private func historyByteAxis() -> some AxisContent {
         AxisGridLine()
         AxisValueLabel {
             if let bytes = value.as(Double.self) {
-                Text(ByteFormat.string(Int64(bytes)))
+                // A bare zero: "0 bytes" next to gigabyte ticks reads as another unit.
+                Text(bytes == 0 ? "0" : ByteFormat.string(Int64(bytes)))
                     .monospacedDigit()
             }
         }

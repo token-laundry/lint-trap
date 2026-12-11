@@ -5,6 +5,8 @@ import SwiftUI
 struct MainWindow: View {
     @Environment(AppModel.self) private var model
     @Environment(OnboardingModel.self) private var onboarding
+    /// Size of the window's content. The Clean up sheet sizes itself by it.
+    @State private var windowSize = CGSize(width: Layout.minWindowWidth, height: Layout.minWindowHeight)
 
     var body: some View {
         @Bindable var model = model
@@ -19,6 +21,18 @@ struct MainWindow: View {
             screen(for: model.selection)
                 .navigationTitle(model.selection.title)
                 .navigationSubtitle(model.isFakeData ? "Sample data" : "")
+                // One confirmation sheet for every plan: the Clean up selection and a single
+                // item sent to the Trash from Explore.
+                .sheet(isPresented: cleanUpSheetBinding(model.cleanUp)) {
+                    CleanUpSheet(cleanUp: model.cleanUp, windowSize: windowSize)
+                }
+        }
+        .frame(minWidth: Layout.minWindowWidth, minHeight: Layout.minWindowHeight)
+        .background {
+            GeometryReader { proxy in
+                Color.clear
+                    .onChange(of: proxy.size, initial: true) { _, size in windowSize = size }
+            }
         }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -32,6 +46,22 @@ struct MainWindow: View {
                 .environment(model)
                 .environment(onboarding)
         }
+    }
+
+    /// The sheet is up from the moment a plan is reviewed until its results are dismissed.
+    /// Closing it never runs anything, and it cannot be closed while a plan runs.
+    private func cleanUpSheetBinding(_ cleanUp: CleanUpViewModel) -> Binding<Bool> {
+        Binding(
+            get: { cleanUp.phase != .choosing },
+            set: { shown in
+                guard !shown else { return }
+                switch cleanUp.phase {
+                case .confirming: cleanUp.cancelReview()
+                case .finished: cleanUp.dismissResults()
+                case .choosing, .running: break
+                }
+            }
+        )
     }
 
     @ViewBuilder
@@ -86,5 +116,5 @@ struct SidebarCommands: Commands {
     MainWindow()
         .environment(AppModel.preview())
         .environment(OnboardingModel(arguments: []))
-        .frame(width: 800, height: 500)
+        .frame(width: 900, height: 600)
 }

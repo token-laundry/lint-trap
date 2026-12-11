@@ -27,9 +27,8 @@ struct HistoryScreen: View {
                         }
                     }
                 }
-                .padding(24)
-                .frame(maxWidth: 1280, alignment: .leading)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentColumn()
+                .padding(Layout.contentPadding)
             }
         }
         // The health report adds today's sample, so read again when it arrives.
@@ -57,17 +56,29 @@ struct HistoryScreen: View {
         )
         let categories = HistoryCategoryChart(points: history.categoryPoints(samples))
 
-        VStack(alignment: .leading, spacing: 28) {
-            if wide {
-                HStack(alignment: .top, spacing: 28) {
-                    section("Free space", trailing: nil, error: history.samplesError) { free }
-                    section("What the rules found", trailing: AnyView(rangePicker), error: nil) { categories }
+        VStack(alignment: .leading, spacing: Layout.sectionSpacing) {
+            VStack(alignment: .leading, spacing: 14) {
+                // One picker above both charts, in every layout: it drives both.
+                HStack(spacing: 10) {
+                    Text("Charts show the last")
+                        .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
+                    rangePicker
+                    Spacer(minLength: 0)
                 }
-            } else {
-                section("Free space", trailing: AnyView(rangePicker), error: history.samplesError) { free }
-                section("What the rules found", trailing: nil, error: nil) { categories }
+                if wide {
+                    HStack(alignment: .top, spacing: Layout.sectionSpacing) {
+                        section("Free space", error: history.samplesError) { free }
+                        section("What the rules found", error: nil) { categories }
+                    }
+                } else {
+                    VStack(alignment: .leading, spacing: Layout.sectionSpacing) {
+                        section("Free space", error: history.samplesError) { free }
+                        section("What the rules found", error: nil) { categories }
+                    }
+                }
             }
-            section("What Lint Trap did", trailing: nil, error: history.actionsError) {
+            section("What Lint Trap did", error: history.actionsError) {
                 if history.groups.isEmpty {
                     HistoryEmptyNote(
                         symbol: "list.bullet.rectangle",
@@ -126,19 +137,11 @@ struct HistoryScreen: View {
 
     private func section(
         _ title: String,
-        trailing: AnyView?,
         error: String?,
         @ViewBuilder content: () -> some View
     ) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .center, spacing: 12) {
-                Text(title)
-                    .font(.headline)
-                    .lineLimit(1)
-                Spacer(minLength: 0)
-                if let trailing { trailing }
-            }
-            .frame(minHeight: 24)
+        VStack(alignment: .leading, spacing: Layout.titleSpacing) {
+            SectionTitle(title)
             if let error {
                 Text("Could not be read. \(error)")
                     .foregroundStyle(.secondary)
@@ -154,11 +157,11 @@ struct HistoryScreen: View {
 #Preview("Sample data") {
     HistoryScreen()
         .environment(AppModel.preview())
-        .frame(width: 720, height: 900)
+        .frame(width: 900, height: 900)
 }
 
 #Preview("Empty") {
     HistoryScreen(provider: HistoryFakeProvider(empty: true))
         .environment(AppModel.preview())
-        .frame(width: 560, height: 700)
+        .frame(width: 900, height: 700)
 }

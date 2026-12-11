@@ -8,6 +8,17 @@ import SwiftUI
 /// the plan shown here and nothing else.
 struct CleanUpSheet: View {
     let cleanUp: CleanUpViewModel
+    /// Content size of the window the sheet hangs from. The sheet takes about two thirds of
+    /// it, so a larger window shows more actions without scrolling.
+    var windowSize = CGSize(width: Layout.minWindowWidth, height: Layout.minWindowHeight)
+
+    private var sheetWidth: CGFloat {
+        Layout.sheetLength(window: windowSize.width, minimum: 520, maximum: 900)
+    }
+
+    private var sheetHeight: CGFloat {
+        Layout.sheetLength(window: windowSize.height, minimum: 420, maximum: 800, margin: Layout.sheetMargin)
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -26,7 +37,7 @@ struct CleanUpSheet: View {
                 EmptyView()
             }
         }
-        .frame(minWidth: 460, idealWidth: 620, maxWidth: 760, minHeight: 320, idealHeight: 520, maxHeight: 700)
+        .frame(width: sheetWidth, height: sheetHeight)
         .interactiveDismissDisabled(cleanUp.phase == .running)
     }
 
@@ -36,15 +47,16 @@ struct CleanUpSheet: View {
         let count = confirmation.rows.count
         return VStack(spacing: 0) {
             header(
-                "Review \(CleanUpText.count(count, "action"))",
-                "About \(ByteFormat.string(confirmation.estimatedBytes)) by the sizes of the last scan. Only what is listed here is touched."
+                CleanUpText.reviewTitle(actionCount: count, findingCount: confirmation.findingCount),
+                "About \(ByteFormat.string(confirmation.estimatedBytes)), by the sizes of the last scan.",
+                "Only what is listed here is touched."
             )
             Divider()
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     ForEach(confirmation.rows) { row in
                         CleanUpActionRow(row: row, status: nil)
-                        Divider().padding(.leading, 20)
+                        Divider().padding(.horizontal, 20)
                     }
                 }
             }
@@ -145,7 +157,7 @@ struct CleanUpSheet: View {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     ForEach(outcome.rows) { row in
                         CleanUpActionRow(row: row.row, status: .init(text: row.text, succeeded: row.succeeded))
-                        Divider().padding(.leading, 20)
+                        Divider().padding(.horizontal, 20)
                     }
                 }
             }
@@ -161,16 +173,25 @@ struct CleanUpSheet: View {
 
     // MARK: Shared
 
-    private func header(_ title: String, _ subtitle: String) -> some View {
+    /// Title and one or two short lines below it. Each line is a sentence of its own, so a
+    /// narrow sheet never breaks one in the middle.
+    private func header(_ title: String, _ lines: String...) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title)
                 .font(.title2.weight(.semibold))
                 .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
                 .accessibilityAddTraits(.isHeader)
-            Text(subtitle)
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 1) {
+                ForEach(lines, id: \.self) { line in
+                    Text(line)
+                        .monospacedDigit()
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .font(.callout)
+            .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(20)
@@ -264,5 +285,5 @@ struct CleanUpActionRow: View {
     let model = AppModel.preview()
     return CleanUpScreen()
         .environment(model)
-        .frame(width: 720, height: 520)
+        .frame(width: 900, height: 600)
 }

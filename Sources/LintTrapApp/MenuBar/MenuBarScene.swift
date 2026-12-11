@@ -119,7 +119,7 @@ struct MenuBarPopover: View {
             .frame(maxWidth: .infinity, alignment: .trailing)
         }
         .padding(16)
-        .frame(width: 280)
+        .frame(width: 300)
     }
 
     @ViewBuilder
@@ -134,20 +134,22 @@ struct MenuBarPopover: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(summary.stateTitle)
                     .font(.headline)
-                    .foregroundStyle(summary.level.color)
+                    .foregroundStyle(summary.level.tone.text)
                 Text(summary.freeText)
                     .font(.subheadline)
+                    .monospacedDigit()
             }
         }
         .accessibilityElement(children: .combine)
 
+        // Lines wrap instead of truncating: a rule name can be long.
         VStack(alignment: .leading, spacing: 6) {
-            Label(summary.safeText ?? "Scan in Lint Trap to see what is safe to clean", systemImage: "checkmark.shield")
+            line(summary.safeText ?? "Scan in Lint Trap to see what is safe to clean", "checkmark.shield")
             if let grower = summary.topGrowerText {
-                Label(grower, systemImage: "arrow.up.right")
+                line(grower, "arrow.up.right")
             }
             if model.isFakeData {
-                Label("Sample data", systemImage: "testtube.2")
+                line("Sample data", "testtube.2")
             }
         }
         .font(.callout)
@@ -155,15 +157,30 @@ struct MenuBarPopover: View {
     }
 }
 
+extension MenuBarPopover {
+    private func line(_ text: String, _ systemImage: String) -> some View {
+        Label {
+            Text(text)
+                .lineLimit(3)
+                .fixedSize(horizontal: false, vertical: true)
+        } icon: {
+            Image(systemName: systemImage)
+                .accessibilityHidden(true)
+        }
+    }
+}
+
 extension MenuBarSummary.Level {
     /// Same colors as the state badge on the Overview.
-    var color: Color {
+    var tone: BadgeTone {
         switch self {
         case .healthy: .green
         case .tight: .orange
         case .critical: .red
         }
     }
+
+    var color: Color { tone.color }
 }
 
 #Preview {

@@ -30,8 +30,9 @@ struct OnboardingView: View {
                 .padding(.vertical, 12)
             footer
         }
-        .padding(24)
-        .frame(width: 520, height: 470)
+        .padding(Layout.contentPadding)
+        // Fits the smallest main window with room to spare, see `Layout.minWindowHeight`.
+        .frame(width: 540, height: 452)
     }
 
     private var footer: some View {
@@ -71,13 +72,14 @@ private struct PromiseStep: View {
                 Text("It does not")
                     .font(.headline)
                 PromiseRow(systemImage: "xmark.circle", text: "Delete anything without your click on a list of exact items.")
-                PromiseRow(systemImage: "xmark.circle", text: "Collect or send your data. The only network request is a version check, off until you turn it on.")
+                PromiseRow(systemImage: "xmark.circle", text: "Collect or send your data. It makes no network requests.")
                 PromiseRow(systemImage: "xmark.circle", text: "Ask for an admin password or install a helper.")
             }
         }
     }
 }
 
+/// One line with a symbol in front. Every list in onboarding uses it, so the steps look alike.
 private struct PromiseRow: View {
     let systemImage: String
     let text: String
@@ -117,15 +119,13 @@ private struct FullDiskAccessStep: View {
                 .fixedSize(horizontal: false, vertical: true)
 
             if onboarding.accessStatus != .granted {
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: 8) {
                     Text("Skipped without Full Disk Access")
                         .font(.headline)
                     ForEach(SkippedArea.protectedWithoutFullDiskAccess, id: \.self) { area in
-                        Text("- \(area)")
-                            .fixedSize(horizontal: false, vertical: true)
+                        PromiseRow(systemImage: "minus.circle", text: area)
                     }
                 }
-                .font(.callout)
             }
         }
         // Live status: check now, every two seconds while this step shows, and whenever the
@@ -197,7 +197,18 @@ private struct FirstScanStep: View {
             if model.canScan {
                 Text("The first scan measures your home folder. It only reads. Nothing is removed.")
                     .fixedSize(horizontal: false, vertical: true)
-                scanState
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("What the scan does")
+                        .font(.headline)
+                    PromiseRow(systemImage: "checkmark.circle", text: "Reads names and sizes. File contents are never opened.")
+                    PromiseRow(systemImage: "checkmark.circle", text: "Leaves files that live only in the cloud alone, so nothing is downloaded.")
+                    PromiseRow(systemImage: "checkmark.circle", text: "Fills Overview, Clean up and Explore when it is done.")
+                }
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("First scan")
+                        .font(.headline)
+                    scanState
+                }
             } else {
                 Label("Not available in this build yet", systemImage: "clock")
                     .font(.headline)
@@ -214,6 +225,11 @@ private struct FirstScanStep: View {
             EmptyView()
         case .idle:
             Button("Start scan", systemImage: "arrow.clockwise") { model.startScan() }
+                .buttonStyle(.borderedProminent)
+            Text("You can also skip this and use the Scan button in the toolbar later.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         case .scanning(let progress):
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
@@ -244,7 +260,7 @@ private struct FirstScanStep: View {
         } else {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Skipped for lack of permission")
-                    .font(.headline)
+                    .font(.subheadline.weight(.semibold))
                 ScrollView {
                     VStack(alignment: .leading, spacing: 2) {
                         ForEach(areas) { area in
@@ -254,7 +270,7 @@ private struct FirstScanStep: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .frame(maxHeight: 120)
+                .frame(maxHeight: 64)
             }
             .font(.callout)
         }
