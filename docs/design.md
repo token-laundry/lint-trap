@@ -170,7 +170,8 @@ The model and the validator are in place. The list label, the sheet and the CLI 
 ### Hard guarantees in the delete engine
 
 - Target's resolved real path must be inside the user's home and inside a root declared by the rule. Symlinks are never followed.
-- Hard denylist that no rule can override: `~/.ssh`, `~/.gnupg`, Keychains, `~/Documents`, `~/Desktop`, `~/Pictures`, Mail, Messages, any `.git` directory, cloud-synced folders (`~/Library/CloudStorage`, `Mobile Documents`), anything git-tracked.
+- Hard denylist that no rule can override: `~/.ssh`, `~/.gnupg`, Keychains, `~/Documents`, `~/Desktop`, `~/Pictures`, Mail, Messages, any `.git` directory, cloud-synced folders (`~/Library/CloudStorage`, `Mobile Documents`, `~/Dropbox`, `~/Google Drive`, `~/OneDrive`, `~/iCloud Drive`), anything git-tracked. The guard and rule validation read this list from one place (`GuardDenylist.userData`), so a rule the guard would refuse does not pass validation. Lint Trap's own action log and settings (`GuardDenylist.ownData`) are refused by the guard and left out by the matcher, so a rule over `~/Library/Logs/*` cannot remove the record History reads.
+- A command rule runs the owning tool with a fixed argument list. The guard checks that list and nothing else, so the tool decides what it removes. A Safe rule therefore uses a command only when the command removes no more than the folder the rule names, and the sheet says so when a plan holds a command.
 - The item is re-checked right before deletion (same inode, still matches the rule). A stale scan cannot delete something new.
 - App caches are skipped while the owning app is running, unless the rule says it is safe.
 - Dataless (cloud placeholder) files are never read, so a scan never triggers downloads.
@@ -222,7 +223,7 @@ Paths are matched per component with `fnmatch` globs (`*`, `?`, `[...]`); a lead
 | Apps | Spotify, Slack, Discord, Teams, Zoom, VS Code caches | JetBrains system directories (they hold local history) |
 | Browsers | Safari, Chrome, Firefox, Arc, Edge, Brave caches only. Never cookies, history, sessions or profiles | |
 | Design | Figma, Sketch caches, Adobe media cache | Final Cut and Premiere render files |
-| Cloud | | Google Drive, Dropbox, OneDrive local caches (cache folders only, never the synced folder) |
+| Cloud | | Google Drive and OneDrive local caches under `~/Library` (cache folders only, never the synced folder). A cache that lives inside a synced folder, such as `~/Dropbox/.dropbox.cache`, is never offered: the guard refuses the whole folder |
 | System | user logs, crash reports | Trash (it does not come back), aerial wallpaper videos (`aerials/videos/*.mov` only), old installers in Downloads |
 | Leftovers | | Orphaned data of apps no longer installed |
 

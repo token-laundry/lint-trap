@@ -51,26 +51,38 @@ public struct GuardDenylist: Sendable, Equatable {
         self.componentNames = componentNames
     }
 
+    /// The user's own data: no rule may cover these, and rule validation refuses a pattern
+    /// that could reach one. This is the single list both the guard and validation read.
+    public static let userData: [String] = [
+        ".ssh",
+        ".gnupg",
+        "Documents",
+        "Desktop",
+        "Pictures",
+        "Library/Keychains",
+        "Library/Mail",
+        "Library/Messages",
+        "Library/Containers/com.apple.mail",
+        "Library/Containers/com.apple.MobileSMS",
+        "Library/CloudStorage",
+        "Library/Mobile Documents",
+        "Dropbox",
+        "Google Drive",
+        "OneDrive",
+        "iCloud Drive",
+    ]
+
+    /// What Lint Trap keeps for itself: the action log that History and Put Back read, and
+    /// the ignore list, settings and history. A rule may glob the folder around them, so
+    /// the matcher leaves them out and the guard refuses them.
+    public static let ownData: [String] = [
+        "Library/Logs/LintTrap",
+        "Library/Application Support/LintTrap",
+    ]
+
     /// The denylist from the safety model in docs/design.md.
     public static let standard = GuardDenylist(
-        subtrees: [
-            ".ssh",
-            ".gnupg",
-            "Documents",
-            "Desktop",
-            "Pictures",
-            "Library/Keychains",
-            "Library/Mail",
-            "Library/Messages",
-            "Library/Containers/com.apple.mail",
-            "Library/Containers/com.apple.MobileSMS",
-            "Library/CloudStorage",
-            "Library/Mobile Documents",
-            "Dropbox",
-            "Google Drive",
-            "OneDrive",
-            "iCloud Drive",
-        ],
+        subtrees: userData + ownData,
         exact: [
             "Library",
             "Library/Caches",

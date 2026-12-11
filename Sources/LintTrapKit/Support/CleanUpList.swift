@@ -117,6 +117,14 @@ public struct CleanUpSelection: Sendable, Equatable {
 public enum CleanUpText {
     /// The label of the checkbox that unlocks a plan with a data loss action.
     public static let dataLossAcknowledgement = "I understand this cannot be undone"
+    /// The line under the sheet title that says how far the plan reaches. A command is run
+    /// by its own tool, which decides what it removes, so the sheet cannot promise more.
+    public static func scopeNote(hasCommand: Bool) -> String {
+        hasCommand
+            ? "Paths are removed exactly as listed. A command is run as shown, and its tool decides what it removes."
+            : "Only what is listed here is touched."
+    }
+
     /// The warning label on a list row whose rule loses data.
     public static let dataLossLabel = "Cannot be undone"
 
