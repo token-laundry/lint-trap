@@ -19,6 +19,9 @@ struct ExploreTile: Identifiable {
     let level: Int
     /// Safe or Review when a rule matches, nil for neutral.
     let tier: Tier?
+    /// Position of the top level item this tile belongs to, among the current folder's children.
+    /// Picks the tile's color, shared with the outline row. Nil for merged small items.
+    let colorIndex: Int?
     /// For a folder whose children are drawn inside it: the strip its name goes in.
     let headerRect: CGRect?
 
@@ -56,6 +59,8 @@ enum ExploreTileBuilder {
         let limits = Limits(minimumArea: viewArea * minimumShareOfView, keptMinimumArea: viewArea * keptMinimumShareOfView)
         var result: [ExploreTile] = []
         var nested: [ExploreTile] = []
+        let colorIndexes = Dictionary(
+            folder.children.enumerated().map { ($0.element.id, $0.offset) }, uniquingKeysWith: { first, _ in first })
 
         for tile in layout(folder, in: bounds, limits: limits) {
             switch tile.content {
@@ -63,6 +68,7 @@ enum ExploreTileBuilder {
                 result.append(otherTile(parent: folder, rect: tile.rect, bytes: tile.bytes, level: 1))
             case .node(let child):
                 let childTier = tier(child)
+                let colorIndex = colorIndexes[child.id]
                 var header: CGRect?
                 let room = tile.rect.insetBy(dx: inset, dy: inset)
                 if child.isDirectory, !child.children.isEmpty,
@@ -76,19 +82,21 @@ enum ExploreTileBuilder {
                         switch grandchild.content {
                         case .other:
                             nested.append(
-                                otherTile(parent: child, rect: grandchild.rect, bytes: grandchild.bytes, level: 2))
+                                otherTile(
+                                    parent: child, rect: grandchild.rect, bytes: grandchild.bytes, level: 2,
+                                    colorIndex: colorIndex))
                         case .node(let node):
                             nested.append(
                                 ExploreTile(
                                     id: node.id, content: .node(node), rect: grandchild.rect, bytes: node.bytes,
-                                    level: 2, tier: tier(node), headerRect: nil))
+                                    level: 2, tier: tier(node), colorIndex: colorIndex, headerRect: nil))
                         }
                     }
                 }
                 result.append(
                     ExploreTile(
                         id: child.id, content: .node(child), rect: tile.rect, bytes: child.bytes,
-                        level: 1, tier: childTier, headerRect: header))
+                        level: 1, tier: childTier, colorIndex: colorIndex, headerRect: header))
             }
         }
         // Level 2 after level 1, so drawing in order paints children over their folder.
@@ -139,9 +147,11 @@ enum ExploreTileBuilder {
         }
     }
 
-    private static func otherTile(parent: SizeNode, rect: CGRect, bytes: Int64, level: Int) -> ExploreTile {
+    private static func otherTile(
+        parent: SizeNode, rect: CGRect, bytes: Int64, level: Int, colorIndex: Int? = nil
+    ) -> ExploreTile {
         ExploreTile(
             id: parent.id + "/\u{0}other", content: .other(parentID: parent.id), rect: rect,
-            bytes: bytes, level: level, tier: nil, headerRect: nil)
+            bytes: bytes, level: level, tier: nil, colorIndex: colorIndex, headerRect: nil)
     }
 }

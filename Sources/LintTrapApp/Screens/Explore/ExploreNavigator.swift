@@ -8,6 +8,8 @@ struct ExploreRow: Identifiable {
     let node: SizeNode
     /// 0 for the current folder's children.
     let depth: Int
+    /// Position of the top level item this row sits under. Picks its color, shared with the treemap.
+    let colorIndex: Int
     var id: String { node.id }
 }
 
@@ -193,13 +195,14 @@ final class ExploreNavigator {
     private func rebuildRows() {
         var result: [ExploreRow] = []
         result.reserveCapacity(current.children.count)
-        func add(_ nodes: [SizeNode], depth: Int) {
-            for node in nodes {
-                result.append(ExploreRow(node: node, depth: depth))
-                if expanded.contains(node.id) { add(node.children, depth: depth + 1) }
+        func add(_ nodes: [SizeNode], depth: Int, colorIndex: Int?) {
+            for (offset, node) in nodes.enumerated() {
+                let index = colorIndex ?? offset
+                result.append(ExploreRow(node: node, depth: depth, colorIndex: index))
+                if expanded.contains(node.id) { add(node.children, depth: depth + 1, colorIndex: index) }
             }
         }
-        add(current.children, depth: 0)
+        add(current.children, depth: 0, colorIndex: nil)
         rows = result
         rowsByID = Dictionary(result.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
     }

@@ -60,6 +60,12 @@ private struct ExploreOutlineRow: View {
     let tier: Tier?
     let toggle: () -> Void
 
+    /// The rule match color when there is one, else the color of the row's top level item.
+    private var swatch: Color {
+        if let tier, tier != .manual { return tier.color }
+        return ExplorePalette.color(row.colorIndex)
+    }
+
     var body: some View {
         HStack(spacing: 6) {
             Group {
@@ -77,6 +83,10 @@ private struct ExploreOutlineRow: View {
             }
             .padding(.leading, CGFloat(row.depth) * 14)
 
+            RoundedRectangle(cornerRadius: 2)
+                .fill(swatch.opacity(row.depth == 0 ? 0.75 : 0.35))
+                .frame(width: 10, height: 10)
+                .accessibilityHidden(true)
             Image(systemName: row.node.isDirectory ? "folder" : "doc")
                 .foregroundStyle(.secondary)
                 .frame(width: 16)
@@ -88,7 +98,7 @@ private struct ExploreOutlineRow: View {
             if let tier, tier != .manual {
                 TierBadge(tier: tier)
             }
-            SizeBar(value: row.node.bytes, total: total, tint: tier.map(\.color) ?? .secondary, height: 5)
+            SizeBar(value: row.node.bytes, total: total, tint: swatch, height: 5)
                 .frame(width: 48)
                 .accessibilityHidden(true)
             ByteText(bytes: row.node.bytes)

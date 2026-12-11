@@ -138,15 +138,12 @@ private struct ExploreLegend: View {
                     Text("\(tier.title) match")
                 }
             }
-            HStack(spacing: 4) {
-                RoundedRectangle(cornerRadius: 2).fill(Color.gray.opacity(0.3)).frame(width: 10, height: 10)
-                Text("No match")
-            }
+            Text("Other colors match the list")
         }
         .font(.caption)
         .foregroundStyle(.secondary)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Colors: green is a Safe rule match, orange a Review rule match, gray no match")
+        .accessibilityLabel("Colors: green is a Safe rule match, orange a Review rule match, every other color ties a tile to its row in the list")
     }
 }
 
