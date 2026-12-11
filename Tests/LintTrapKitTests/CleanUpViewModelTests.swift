@@ -415,4 +415,33 @@ import Testing
         model.clearIgnoreError()
         #expect(model.ignoreError == nil)
     }
+
+    @Test func trashPermissionErrorsPointToFullDiskAccess() {
+        let underlying = NSError(domain: NSOSStatusErrorDomain, code: -5000)
+        let denied = NSError(domain: NSCocoaErrorDomain, code: NSFileWriteNoPermissionError, userInfo: [NSUnderlyingErrorKey: underlying])
+        #expect(TrashFailure.message(for: denied) == TrashFailure.permissionDenied)
+        let wrapped = NSError(domain: "x", code: 1, userInfo: [NSUnderlyingErrorKey: NSError(domain: NSPOSIXErrorDomain, code: Int(EPERM))])
+        #expect(TrashFailure.message(for: wrapped) == TrashFailure.permissionDenied)
+        #expect(TrashFailure.message(for: NSError(domain: NSCocoaErrorDomain, code: NSFileNoSuchFileError)) == TrashFailure.other)
+    }
+
+    @Test func otherAppsContainersAreBlockedWithoutFullDiskAccess() {
+        let home = URL(fileURLWithPath: "/Users/example")
+        let rule = Rule(
+            id: "t.orphan", name: "Orphans", category: .leftovers, tier: .review, detect: Detect(kind: .orphan),
+            remove: Removal(kind: .trash), why: "w", restore: "r")
+        func finding(_ paths: [String]) -> Finding {
+            let items = paths.map { Item(url: home.appendingPathComponent($0), bytes: 10, inode: 1, modified: nil) }
+            return Finding(rule: rule, items: items, bytes: 10, lastUsed: nil, preselected: false)
+        }
+        func blockers(_ status: FullDiskAccessStatus) -> CleanUpBlockers {
+            CleanUpBlockers(home: home, runningApps: { [] }, fullDiskAccess: { status })
+        }
+        let containers = finding(["Library/Containers/com.example.app", "Library/Group Containers/group.example"])
+        #expect(blockers(.notGranted).reason(for: containers) == CleanUpBlockers.needsFullDiskAccess)
+        #expect(blockers(.granted).reason(for: containers) == nil)
+        #expect(blockers(.unknown).reason(for: containers) == nil)
+        // One item outside the protected folders can still be cleaned, so the finding stays selectable.
+        #expect(blockers(.notGranted).reason(for: finding(["Library/Containers/com.example.app", "Library/Caches/com.example.app"])) == nil)
+    }
 }

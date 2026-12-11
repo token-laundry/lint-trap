@@ -232,7 +232,7 @@ public struct Executor: Cleaning {
                         step.inode = UInt64(info.st_ino)
                     }
                 } catch {
-                    step.outcome = .failed("could not be moved to the Trash")
+                    step.outcome = .failed(TrashFailure.message(for: error))
                     step.detail = String(describing: error)
                 }
             case .command:
